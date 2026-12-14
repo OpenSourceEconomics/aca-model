@@ -34,7 +34,7 @@ dependencies = [
   "optimagic>=0.5.3",
   "pandas>=3",
   "plotly>=6",
-  "pylcm",
+  "pylcm>=0.0.2.dev295",
   "pytask>=0.5.8",
 ]
 [[project.authors]]
