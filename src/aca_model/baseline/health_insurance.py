@@ -12,6 +12,8 @@ What remains:
 - SSI benefit computation
 """
 
+from functools import partial
+
 import jax
 import jax.numpy as jnp
 import lcm
@@ -243,9 +245,7 @@ def private_premium_intercept(
     )
     low0 = jnp.asarray(_INTERCEPT_BRACKET[0])
     high0 = jnp.asarray(_INTERCEPT_BRACKET[1])
-    low, high, _ = jax.lax.fori_loop(
-        0, _N_INTERCEPT_BISECTIONS, _halve, (low0, high0, sample)
-    )
+    low, high, _ = _bisect_intercept((low0, high0, sample))
     bracketed = (_excess_revenue(intercept=low0, sample=sample) <= 0.0) & (
         _excess_revenue(intercept=high0, sample=sample) >= 0.0
     )
@@ -581,9 +581,9 @@ def total_costs(
 
     Costs are realised after the period's choices. The persistent and
     transitory shocks that drive them are the draws the transition makes,
-    `next_lagged_hcc_persistent` and `next_lagged_hcc_transitory`: the next period carries
-    them as its lagged shocks. Age, marital status and health are this
-    period's.
+    `next_lagged_hcc_persistent` and `next_lagged_hcc_transitory`. The next
+    period carries them as its lagged shocks. Age, marital status and health
+    are this period's.
 
     ``log_mean`` and ``log_std`` are ``pd.Series`` with ``(age, is_married,
     good_health)`` MultiIndex, resolved by pylcm via ``derived_categoricals``.
@@ -592,7 +592,10 @@ def total_costs(
     return jnp.exp(
         log_mean[period, is_married, good_health]
         + log_std[period, is_married, good_health]
-        * (next_lagged_hcc_persistent * std_xsect_persistent + next_lagged_hcc_transitory * std_trans)
+        * (
+            next_lagged_hcc_persistent * std_xsect_persistent
+            + next_lagged_hcc_transitory * std_trans
+        )
     )
 
 
@@ -623,3 +626,8 @@ def _halve(
     mid = 0.5 * (low + high)
     too_high = _excess_revenue(intercept=mid, sample=sample) > 0.0
     return jnp.where(too_high, low, mid), jnp.where(too_high, mid, high), sample
+
+
+# Bind the fixed loop once. PyLCM can fingerprint its body and JAX can reuse
+# its trace while every call supplies new numerical operands.
+_bisect_intercept = partial(jax.lax.fori_loop, 0, _N_INTERCEPT_BISECTIONS, _halve)

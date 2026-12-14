@@ -1,7 +1,5 @@
 """Tests for the AIME piecewise grid builder."""
 
-from types import MappingProxyType
-
 import jax.numpy as jnp
 import numpy as np
 
@@ -14,7 +12,7 @@ _POINTS_PER_SEGMENT = GridConfig().aime_points_per_segment
 # 0, kink_0, kink_1, taxable-max, and the extension point that carries the
 # largest delayed credit (1.32 * max_pia round-tripped to AIME).
 _PIA_AIME_GRID = jnp.asarray([0.0, 9792.0, 59004.0, 117000.0, 187954.752])
-_FIXED_PARAMS = MappingProxyType({"pia_aime_grid": _PIA_AIME_GRID})
+_FIXED_PARAMS = frozendict({"pia_aime_grid": _PIA_AIME_GRID})
 
 
 def test_build_aime_grid_owns_each_pia_breakpoint_on_the_right() -> None:
