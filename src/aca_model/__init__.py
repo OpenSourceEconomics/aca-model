@@ -9,8 +9,7 @@ _x64_requested = os.environ.get("ACA_JAX_ENABLE_X64", "1").lower() not in {
 }
 jax.config.update("jax_enable_x64", _x64_requested)
 
-# Import lcm before installing the claw so its `_jaxtyping_patch` (picklable
-# jaxtyping sentinel) and `MappingProxyType` pytree registration are in place.
+# Import lcm first so its picklable jaxtyping sentinel is installed before the claw.
 import lcm  # noqa: E402, F401
 
 # Install beartype's AST-rewriting claw on the whole `aca_model` package before

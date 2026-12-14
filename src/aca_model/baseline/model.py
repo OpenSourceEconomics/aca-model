@@ -30,6 +30,7 @@ from aca_model.baseline.regimes import (
     build_entry_initial_nodes,
     build_model_slots,
 )
+from aca_model.baseline.regimes._common import build_model_edges
 from aca_model.config import MODEL_CONFIG, GridConfig, model_ages
 
 
@@ -115,6 +116,20 @@ def build_model_spec(
             consumption_dollars_points=consumption_dollars_points,
         )
     )
+    if final_age < MODEL_CONFIG.end_age:
+        # A short horizon can end before any destination takes up a state
+        # that only exists after a regime change.
+        for source, targets in build_model_edges(ages=ages).items():
+            regime = regimes[source]
+            laws = dict(regime.state_transitions)
+            for state in ("claimed_ss", "lagged_labor_supply"):
+                if state not in regime.states and not any(
+                    state in regimes[target].states for target in targets
+                ):
+                    laws.pop(state, None)
+            if len(laws) != len(regime.state_transitions):
+                regimes[source] = regime.replace(state_transitions=laws)
+
     if lottery_contraction:
         regimes = {
             name: regime.replace(solver=GridSearch(lottery_contraction=True))

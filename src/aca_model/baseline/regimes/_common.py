@@ -1350,12 +1350,12 @@ def _build_per_target_regime_assets(
         living_law = AdditiveShockTransition(
             base="assets_before_bill",
             shock="negative_oop_costs",
-            conditioners=_BILL_CONDITIONERS,
+            conditioners=dict(_BILL_CONDITIONERS),
         )
         dead_law = AdditiveShockTransition(
             base="assets_before_bill_when_dead",
             shock="negative_oop_costs",
-            conditioners=_BILL_CONDITIONERS,
+            conditioners=dict(_BILL_CONDITIONERS),
         )
     else:
         living_law = assets_and_income.next_assets
