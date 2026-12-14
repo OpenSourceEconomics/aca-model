@@ -8,7 +8,6 @@ import functools
 import itertools
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from types import MappingProxyType
 from typing import Any, Literal, TypedDict
 
 import jax.numpy as jnp
@@ -1176,7 +1175,7 @@ def build_pension_functions(spec: RegimeSpec) -> dict:
     return functions
 
 
-def precompute_target_regimes(spec: RegimeSpec) -> MappingProxyType[str, int]:
+def precompute_target_regimes(spec: RegimeSpec) -> frozendict[str, int]:
     """Pre-compute target regime IDs for each next-age bracket.
 
     Coerces each `RegimeId.<name>` (`ScalarInt`, post-pylcm#349) to a
@@ -1197,7 +1196,7 @@ def precompute_target_regimes(spec: RegimeSpec) -> MappingProxyType[str, int]:
 
     ng_his = "nongroup" if spec["his"] == "tied" else spec["his"]
 
-    return MappingProxyType(
+    return frozendict(
         {
             "forcedout": _resolve(ng_his, "oamc", "forced", "forcedout"),
             "forcedout_ng": _resolve("nongroup", "oamc", "forced", "forcedout"),
@@ -1310,7 +1309,7 @@ def _select_aime_law(spec: RegimeSpec) -> Callable[..., FloatND]:
 # Every input of the out-of-pocket bill that varies across a source's states and
 # actions, with its support. The bill reads nothing else besides next period's
 # medical-cost draws, the period and parameters.
-_BILL_CONDITIONERS: Mapping[str, tuple[int | bool, ...]] = MappingProxyType(
+_BILL_CONDITIONERS: frozendict[str, tuple[int | bool, ...]] = frozendict(
     {
         "is_married": (0, 1),
         "good_health": (0, 1),
@@ -1350,12 +1349,12 @@ def _build_per_target_regime_assets(
         living_law = AdditiveShockTransition(
             base="assets_before_bill",
             shock="negative_oop_costs",
-            conditioners=dict(_BILL_CONDITIONERS),
+            conditioners=_BILL_CONDITIONERS,
         )
         dead_law = AdditiveShockTransition(
             base="assets_before_bill_when_dead",
             shock="negative_oop_costs",
-            conditioners=dict(_BILL_CONDITIONERS),
+            conditioners=_BILL_CONDITIONERS,
         )
     else:
         living_law = assets_and_income.next_assets

@@ -8,7 +8,6 @@ how negative starting assets are. The model's constraints — and pylcm's
 """
 
 import jax.numpy as jnp
-from _lcm.simulation.initial_conditions import validate_initial_conditions
 from lcm import Model
 
 from aca_model.agent.assets_and_income import borrowing_constraint
@@ -115,11 +114,6 @@ def test_extreme_negative_assets_agent_passes_validation(
         ),
     }
 
-    flat_params = model._process_params(params)  # noqa: SLF001
-    validate_initial_conditions(
-        initial_conditions=initial_conditions,
-        regimes=model._regimes,  # noqa: SLF001
-        regime_names_to_ids=model.regime_names_to_ids,
-        flat_params=flat_params,
-        ages=model.ages,
+    model.validate_initial_conditions(
+        initial_conditions=initial_conditions, params=params
     )

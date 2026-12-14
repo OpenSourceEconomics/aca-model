@@ -2,6 +2,9 @@
 
 Core lifecycle model for the ACA structural retirement project.
 
+This branch requires Python 3.15 and the immutable model interface from
+[PyLCM #708](https://github.com/OpenSourceEconomics/pylcm/pull/708).
+
 The IID transitory medical-cost shock is read only as its draw `next_hcc_transitory`, so
 pylcm integrates it out and no regime carries it as a state. The benchmark declares the
 asset transition as resources plus the negated medical bill; to measure the plain asset
@@ -49,8 +52,3 @@ declared program widths in `axis_widths`, and the per-device byte ceiling in
 `device_memory_bytes`. Obsolete grid execution keywords are rejected. A state-specific
 batch size has no automatic conversion to a flattened program width; callers must choose
 and record an explicit execution policy.
-
-For comparisons with an older pylcm version, retain its model/configuration pin and use
-a separately reviewed API adapter. Preserve grids, transition declarations, numerical
-solver choices, retention and seeds across the comparison. An unspecified width in the
-new policy means planner selection, not a translation of an old zero-valued batch size.

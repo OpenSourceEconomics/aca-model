@@ -51,9 +51,7 @@ def _solve_m1(solver: SolverName) -> tuple[dict[int, np.ndarray], int]:
     )
     _, _, params = get_benchmark_params(model=model)
     solution = model.solve(params=params, log_level="off")
-    assets_axis = tuple(
-        model._regimes[_M1_REGIME].solution.state_names  # noqa: SLF001
-    ).index("assets")
+    assets_axis = model.state_names(regime_name=_M1_REGIME).index("assets")
     return {
         period: np.asarray(regimes[_M1_REGIME])
         for period, regimes in solution.values.items()

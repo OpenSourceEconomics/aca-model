@@ -1,6 +1,5 @@
 """ACA regime construction: applies ACA overrides to baseline regimes."""
 
-import dataclasses
 import functools
 import inspect
 from collections.abc import Mapping
@@ -47,7 +46,7 @@ def build_all_regimes(
         apply_aca_overrides(functions, spec, policy)
         if "buy_private" not in regime.actions:
             _bind_fixed_buy_private(functions)
-        result[name] = dataclasses.replace(regime, functions=functions)
+        result[name] = regime.replace(functions=functions)
     return result
 
 

@@ -24,7 +24,7 @@ jobs:
         os:
           - ubuntu-latest
         python-version:
-          - '3.14'
+          - '3.15'
         # The medical-cost timing module compiles and simulates a model of its
         # own, which takes longer than any other module; it runs in parallel.
         shard:
@@ -37,12 +37,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install pylcm at the supported API revision
-        # Pinned by commit so a deleted or rewritten branch cannot break the
-        # install; keep it compatible with the model's graph declarations.
+      - name: Install PyLCM from PR 708
         run: >-
           pip install "pylcm @
-          git+https://github.com/OpenSourceEconomics/pylcm.git@5660c4f30efa5b753bbd3698a5a78bdb08a8824e"
+          git+https://github.com/OpenSourceEconomics/pylcm.git@9585237f8afc516d2d04692f041769722f841a00"
       - name: Install aca-model with test deps
         run: pip install -e . pytest pytest-xdist pdbp
       - name: Run pytest
