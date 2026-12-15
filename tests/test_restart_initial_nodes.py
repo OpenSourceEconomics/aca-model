@@ -41,8 +41,9 @@ def test_build_restart_initial_nodes_admits_every_living_regime_of_the_age(
     age: int, expected: tuple[str, ...]
 ) -> None:
     """At each age, the starts are exactly the living regimes active then."""
-    nodes = build_restart_initial_nodes(ages=(age,))
-    assert set(nodes.by_age[age]) == set(expected)
+    by_age = build_restart_initial_nodes(ages=(age,)).by_age
+    assert by_age is not None
+    assert set(by_age[age]) == set(expected)
 
 
 def test_model_with_restart_nodes_admits_a_start_on_old_age_medicare() -> None:

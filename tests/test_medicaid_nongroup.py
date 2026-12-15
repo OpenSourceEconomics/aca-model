@@ -16,6 +16,7 @@ import inspect
 import jax.numpy as jnp
 import pytest
 from dags import concatenate_functions
+from lcm.typing import ScalarInt
 
 from aca_model.agent.labor_market import LaborSupply
 from aca_model.baseline import health_insurance
@@ -42,7 +43,7 @@ def _is_base_premium(func: object) -> bool:
     ).startswith("premium")
 
 
-def _evaluate_nongroup(regime_name: str, buy_private: int) -> dict:
+def _evaluate_nongroup(regime_name: str, buy_private: ScalarInt) -> dict:
     """Evaluate `oop_costs` and `hic_premium` of a Medicaid-eligible household."""
     functions = {
         **build_model_functions(),

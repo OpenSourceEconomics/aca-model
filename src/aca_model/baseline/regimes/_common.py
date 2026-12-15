@@ -468,9 +468,15 @@ def age_stages(
     stages = (
         ((config.start_age, config.ss_early_age), ("nomc_inelig", "dimc_inelig")),
         ((config.ss_early_age, config.medicare_age), ("nomc_choose", "dimc_choose")),
-        ((config.medicare_age, config.ss_forced_age), ("forced_choose",) * 2),
-        ((config.ss_forced_age, config.work_forced_out_age), ("forced_forced",) * 2),
-        ((config.work_forced_out_age, config.end_age), ("forcedout",) * 2),
+        (
+            (config.medicare_age, config.ss_forced_age),
+            ("forced_choose", "forced_choose"),
+        ),
+        (
+            (config.ss_forced_age, config.work_forced_out_age),
+            ("forced_forced", "forced_forced"),
+        ),
+        ((config.work_forced_out_age, config.end_age), ("forcedout", "forcedout")),
     )
     return tuple(
         ((start, min(stop, final_age)), branches) for (start, stop), branches in stages
