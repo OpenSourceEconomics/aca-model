@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-from _lcm.simulation.additional_targets import _collect_all_available_targets
 from lcm import (
     DiscreteGrid,
     GridBreakpoint,
@@ -121,6 +120,7 @@ def test_benchmark_panel_exposes_hic_premium_and_wage_targets(
     assert (defined_wage > 0).all()
 
 
+@pytest.mark.long_running
 def test_benchmark_model_offers_uncompensated_care_targets(
     benchmark_model: Model,
 ) -> None:
@@ -132,13 +132,20 @@ def test_benchmark_model_offers_uncompensated_care_targets(
     states rather than offered as a target.
     """
     model = benchmark_model
-    available = _collect_all_available_targets(model._regimes)  # noqa: SLF001
+    _, _, params = get_benchmark_params(model=model)
+    result = model.simulate(
+        params=params,
+        initial_conditions=get_benchmark_initial_conditions(
+            model=model, n_agents=2, seed=0
+        ),
+        log_level="off",
+    )
     assert {
         "transfers",
         "consumption_dollars_floor",
         "is_married",
         "good_health",
-    } <= available
+    } <= set(result.available_targets)
 
 
 @pytest.mark.long_running
