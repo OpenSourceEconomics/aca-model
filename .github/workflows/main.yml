@@ -44,7 +44,7 @@ jobs:
       - name: Install PyLCM from PR 708
         run: >-
           pip install "pylcm @
-          git+https://github.com/OpenSourceEconomics/pylcm.git@9585237f8afc516d2d04692f041769722f841a00"
+          git+https://github.com/OpenSourceEconomics/pylcm.git@0f990568f1d3ffa29e21be86df8247194b38fa63"
       - name: Install aca-model with test deps
         run: pip install -e . pytest pytest-xdist pdbp
       - name: Run pytest
