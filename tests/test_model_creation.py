@@ -34,7 +34,7 @@ def build_aca_regimes(policy: PolicyVariant) -> dict:
         grid_config=BENCHMARK_GRID_CONFIG,
         pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
         wage_params=_WAGE_PARAMS,
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
     )
 
 
@@ -42,7 +42,7 @@ _GRIDS = build_grids(
     grid_config=BENCHMARK_GRID_CONFIG,
     pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
     wage_params=_WAGE_PARAMS,
-    pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+    pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
 )
 
 

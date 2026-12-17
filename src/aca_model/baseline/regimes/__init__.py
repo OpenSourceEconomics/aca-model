@@ -105,7 +105,7 @@ def build_all_regimes(
     `pia_aime_grid` holds the PIA bends for the AIME piecewise grid;
     `wage_params` sizes the assets-floor to `-max_annual_labor_income`;
     `pref_type_grid` selects the pref-type cardinality (production
-    `DiscreteGrid(PrefType)` or the benchmark's 2-type variant);
+    `DiscreteGrid(category_class=PrefType)` or the benchmark's 2-type variant);
     `solver` selects brute force or DC-EGM for every living regime
     (`dead` is terminal and keeps the default);
     `consumption_dollars_points` fixes the consumption action grid at

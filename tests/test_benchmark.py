@@ -52,7 +52,7 @@ def test_benchmark_model_builds_with_the_current_pylcm_grid_api(
 def test_benchmark_model_with_final_age_53_has_three_periods() -> None:
     """Ages 51, 52 and 53 make three periods; everybody is dead at 53."""
     model = create_benchmark_model(
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType), final_age=53
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType), final_age=53
     )
     assert model.n_periods == 3
 
@@ -263,7 +263,7 @@ def test_benchmark_regimes_search_grids_with_the_requested_lottery_contraction(
 ) -> None:
     """Every benchmark regime solves by grid search with the requested contraction."""
     model = create_benchmark_model(
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         final_age=53,
         lottery_contraction=lottery_contraction,
     )

@@ -50,7 +50,7 @@ _PARAMS_FILE = (
     Path(__file__).resolve().parent / "_benchmark_data" / "benchmark_params.pkl"
 )
 
-_N_BENCHMARK_PREF_TYPES = len(DiscreteGrid(BenchmarkPrefType).categories)
+_N_BENCHMARK_PREF_TYPES = len(DiscreteGrid(category_class=BenchmarkPrefType).categories)
 
 # The five entry regimes (inelig + canwork). All have
 # HealthWithDisability (3-state); four have lagged_labor_supply (tied
@@ -71,7 +71,8 @@ def create_benchmark_model(
     outcomes; the execution policy selects devices and program widths.
 
     Args:
-        pref_type_grid: Pref-type grid; pass `DiscreteGrid(BenchmarkPrefType)`.
+        pref_type_grid: Pref-type grid; pass
+            `DiscreteGrid(category_class=BenchmarkPrefType)`.
         grid_config: Economic resolution and numerical choices.
         final_age: First age at which everybody is dead, forwarded to
             `build_model_spec` and `get_benchmark_params`. The default is the

@@ -51,7 +51,7 @@ def period_0_by_shock() -> dict[tuple[str, str], pd.Series]:
     """Period-0 rows of twins that differ in one lagged shock, at its grid ends."""
     grid_config = _GRID_CONFIG
     model = create_benchmark_model(
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         grid_config=grid_config,
         final_age=_FINAL_AGE,
     )

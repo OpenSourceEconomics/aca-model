@@ -41,7 +41,7 @@ def _solve_m1(solver: SolverName) -> tuple[dict[int, np.ndarray], int]:
             pia_aime_grid=fixed_params["pia_aime_grid"],
             wage_params=wage_params,
             grid_config=grid_config,
-            pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
             solver=solver,
         ),
         fixed_params=fixed_params,

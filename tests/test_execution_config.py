@@ -39,7 +39,7 @@ def _spec(*, policy: PolicyVariant | None = None) -> dict:
         grid_config=BENCHMARK_GRID_CONFIG,
         pia_aime_grid=fixed_params["pia_aime_grid"],
         wage_params=wage_params,
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
     )
 
 
@@ -47,7 +47,7 @@ def _factory(kind):
     if kind == "benchmark":
         return partial(
             create_benchmark_model,
-            pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         )
     fixed_params, _, _ = get_benchmark_params(model=None)
     policy = PolicyVariant.ACA if kind == "aca" else None
