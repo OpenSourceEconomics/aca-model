@@ -107,7 +107,7 @@ def _make_model(*, solver: SolverName, grid_config: GridConfig) -> Model:
             pia_aime_grid=fixed_params["pia_aime_grid"],
             wage_params=wage_params,
             grid_config=grid_config,
-            pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
             solver=solver,
             consumption_dollars_points=consumption_dollars_points,
         ),

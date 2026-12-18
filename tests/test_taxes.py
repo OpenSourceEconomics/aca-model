@@ -169,28 +169,34 @@ SS_BEN_FRACTION_PROV_INCOME = 0.5
 
 # MappingLeaf schedule objects
 INCOME_TAX_SCHEDULE = MappingLeaf(
-    {
-        "brackets_lower": BRACKETS_LOWER,
-        "brackets_upper": BRACKETS_UPPER,
-        "marginal_rates": MARGINAL_RATES,
-        "after_tax_at_lower": AFTER_TAX_AT_LOWER,
-    }
+    frozendict(
+        {
+            "brackets_lower": BRACKETS_LOWER,
+            "brackets_upper": BRACKETS_UPPER,
+            "marginal_rates": MARGINAL_RATES,
+            "after_tax_at_lower": AFTER_TAX_AT_LOWER,
+        }
+    )
 )
 PAYROLL_TAX_SCHEDULE = MappingLeaf(
-    {
-        "brackets_lower": PAYROLL_LOWER,
-        "brackets_upper": PAYROLL_UPPER,
-        "marginal_rates": PAYROLL_RATES,
-        "taxes_at_lower": PAYROLL_AT_LOWER,
-    }
+    frozendict(
+        {
+            "brackets_lower": PAYROLL_LOWER,
+            "brackets_upper": PAYROLL_UPPER,
+            "marginal_rates": PAYROLL_RATES,
+            "taxes_at_lower": PAYROLL_AT_LOWER,
+        }
+    )
 )
 SS_TAX_SCHEDULE = MappingLeaf(
-    {
-        "brackets_lower": SS_BRACKETS_LOWER,
-        "brackets_upper": SS_BRACKETS_UPPER,
-        "fraction_considered": SS_FRACTION_CONSIDERED,
-        "ben_fraction_prov_income": SS_BEN_FRACTION_PROV_INCOME,
-    }
+    frozendict(
+        {
+            "brackets_lower": SS_BRACKETS_LOWER,
+            "brackets_upper": SS_BRACKETS_UPPER,
+            "fraction_considered": SS_FRACTION_CONSIDERED,
+            "ben_fraction_prov_income": SS_BEN_FRACTION_PROV_INCOME,
+        }
+    )
 )
 
 

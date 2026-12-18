@@ -13,49 +13,57 @@ from aca_model.baseline.health_insurance import BuyPrivate
 FPL_SINGLE = 11770.0
 
 MANDATE_SCHEDULE = MappingLeaf(
-    {
-        "min": 695.0,
-        "income_fraction": 0.025,
-        "max": 2085.0,
-        "exempt_income": jnp.array([10350.0, 20700.0, 20700.0]),
-    }
+    frozendict(
+        {
+            "min": 695.0,
+            "income_fraction": 0.025,
+            "max": 2085.0,
+            "exempt_income": jnp.array([10350.0, 20700.0, 20700.0]),
+        }
+    )
 )
 
 PREMIUM_CREDIT_SCHEDULE = MappingLeaf(
-    {
-        "kinks": jnp.array(
-            [
-                [1.0 * FPL_SINGLE, 0.0, 0.0],
-                [1.33 * FPL_SINGLE, 0.0, 0.0],
-                [1.5 * FPL_SINGLE, 0.0, 0.0],
-                [2.0 * FPL_SINGLE, 0.0, 0.0],
-                [2.5 * FPL_SINGLE, 0.0, 0.0],
-                [3.0 * FPL_SINGLE, 0.0, 0.0],
-                [4.0 * FPL_SINGLE, 0.0, 0.0],
-            ]
-        ),
-        "frac_income": jnp.array([0.02, 0.02, 0.03, 0.04, 0.063, 0.0805, 0.095]),
-    }
+    frozendict(
+        {
+            "kinks": jnp.array(
+                [
+                    [1.0 * FPL_SINGLE, 0.0, 0.0],
+                    [1.33 * FPL_SINGLE, 0.0, 0.0],
+                    [1.5 * FPL_SINGLE, 0.0, 0.0],
+                    [2.0 * FPL_SINGLE, 0.0, 0.0],
+                    [2.5 * FPL_SINGLE, 0.0, 0.0],
+                    [3.0 * FPL_SINGLE, 0.0, 0.0],
+                    [4.0 * FPL_SINGLE, 0.0, 0.0],
+                ]
+            ),
+            "frac_income": jnp.array([0.02, 0.02, 0.03, 0.04, 0.063, 0.0805, 0.095]),
+        }
+    )
 )
 
 COST_SHARING_SCHEDULE = MappingLeaf(
-    {
-        "kinks": jnp.array(
-            [
-                [1.0 * FPL_SINGLE, 0.0, 0.0],
-                [1.5 * FPL_SINGLE, 0.0, 0.0],
-                [2.0 * FPL_SINGLE, 0.0, 0.0],
-                [2.5 * FPL_SINGLE, 0.0, 0.0],
-            ]
-        ),
-        "factors": jnp.array([1.0, 0.1721, 0.3887, 0.8819, 1.0]),
-    }
+    frozendict(
+        {
+            "kinks": jnp.array(
+                [
+                    [1.0 * FPL_SINGLE, 0.0, 0.0],
+                    [1.5 * FPL_SINGLE, 0.0, 0.0],
+                    [2.0 * FPL_SINGLE, 0.0, 0.0],
+                    [2.5 * FPL_SINGLE, 0.0, 0.0],
+                ]
+            ),
+            "factors": jnp.array([1.0, 0.1721, 0.3887, 0.8819, 1.0]),
+        }
+    )
 )
 
 MEDICAID_SCHEDULE = MappingLeaf(
-    {
-        "income_threshold": jnp.array([15580.0, 20902.0, 20902.0]),
-    }
+    frozendict(
+        {
+            "income_threshold": jnp.array([15580.0, 20902.0, 20902.0]),
+        }
+    )
 )
 
 

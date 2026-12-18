@@ -42,7 +42,7 @@ def _build_regimes(solver: SolverName) -> dict[str, Regime]:
         grid_config=_EGM_GRID_CONFIG,
         pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
         wage_params=_WAGE_PARAMS,
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         solver=solver,
     )
 
@@ -53,7 +53,7 @@ def _build_model(solver: SolverName) -> Model:
             pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
             wage_params=_WAGE_PARAMS,
             grid_config=_EGM_GRID_CONFIG,
-            pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
             solver=solver,
         ),
         fixed_params=_FIXED_PARAMS,
@@ -100,7 +100,7 @@ def test_dcegm_model_slots_broadcast_contract_functions_and_constraint() -> None
         grid_config=_EGM_GRID_CONFIG,
         pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
         wage_params=_WAGE_PARAMS,
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         ages=MODEL_AGES,
         solver="dcegm",
     )
@@ -133,7 +133,7 @@ def test_dcegm_requires_construction_time_consumption_points() -> None:
                 pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
                 wage_params=_WAGE_PARAMS,
                 grid_config=_EGM_GRID_CONFIG,
-                pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+                pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
                 solver="dcegm",
             ),
             fixed_params=_FIXED_PARAMS,
@@ -158,7 +158,7 @@ def test_dcegm_benchmark_model_builds() -> None:
             pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
             wage_params=_WAGE_PARAMS,
             grid_config=_EGM_GRID_CONFIG,
-            pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
             solver="dcegm",
             consumption_dollars_points=get_benchmark_consumption_dollars_points(
                 n_points=_EGM_GRID_CONFIG.n_consumption_dollars_gridpoints
@@ -177,7 +177,7 @@ def test_savings_grid_length_follows_grid_config() -> None:
         grid_config=grid_config,
         pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
         wage_params=_WAGE_PARAMS,
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         solver="dcegm",
     )
     for name in REGIME_SPECS:
@@ -194,6 +194,6 @@ def test_dcegm_savings_grid_rejects_too_few_points() -> None:
             grid_config=grid_config,
             pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
             wage_params=_WAGE_PARAMS,
-            pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
             solver="dcegm",
         )

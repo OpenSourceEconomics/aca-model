@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-from _lcm.simulation.additional_targets import _collect_all_available_targets
 from lcm import (
     DiscreteGrid,
     GridBreakpoint,
@@ -53,7 +52,7 @@ def test_benchmark_model_builds_with_the_current_pylcm_grid_api(
 def test_benchmark_model_with_final_age_53_has_three_periods() -> None:
     """Ages 51, 52 and 53 make three periods; everybody is dead at 53."""
     model = create_benchmark_model(
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType), final_age=53
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType), final_age=53
     )
     assert model.n_periods == 3
 
@@ -121,6 +120,7 @@ def test_benchmark_panel_exposes_hic_premium_and_wage_targets(
     assert (defined_wage > 0).all()
 
 
+@pytest.mark.long_running
 def test_benchmark_model_offers_uncompensated_care_targets(
     benchmark_model: Model,
 ) -> None:
@@ -132,13 +132,20 @@ def test_benchmark_model_offers_uncompensated_care_targets(
     states rather than offered as a target.
     """
     model = benchmark_model
-    available = _collect_all_available_targets(model._regimes)  # noqa: SLF001
+    _, _, params = get_benchmark_params(model=model)
+    result = model.simulate(
+        params=params,
+        initial_conditions=get_benchmark_initial_conditions(
+            model=model, n_agents=2, seed=0
+        ),
+        log_level="off",
+    )
     assert {
         "transfers",
         "consumption_dollars_floor",
         "is_married",
         "good_health",
-    } <= available
+    } <= set(result.available_targets)
 
 
 @pytest.mark.long_running
@@ -256,7 +263,7 @@ def test_benchmark_regimes_search_grids_with_the_requested_lottery_contraction(
 ) -> None:
     """Every benchmark regime solves by grid search with the requested contraction."""
     model = create_benchmark_model(
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         final_age=53,
         lottery_contraction=lottery_contraction,
     )

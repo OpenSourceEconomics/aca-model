@@ -17,7 +17,7 @@ ATOL = 0.01
 SSI_ASSETS_TEST = jnp.array([2000.0, 3000.0, 3000.0])
 SSI_MAX_BENEFIT = jnp.array([8000.0, 12000.0, 12000.0])
 MEDICAID_SCHEDULE = MappingLeaf(
-    {"income_threshold": jnp.array([15000.0, 20000.0, 20000.0])}
+    frozendict({"income_threshold": jnp.array([15000.0, 20000.0, 20000.0])})
 )
 
 

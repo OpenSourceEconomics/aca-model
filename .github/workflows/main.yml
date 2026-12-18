@@ -41,10 +41,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libhdf5-dev
-      - name: Install PyLCM from PR 708
+      - name: Install PyLCM from PR 708 with the dags revision it pins
         run: >-
-          pip install "pylcm @
-          git+https://github.com/OpenSourceEconomics/pylcm.git@9585237f8afc516d2d04692f041769722f841a00"
+          pip install "dags @
+          git+https://github.com/OpenSourceEconomics/dags.git@b56808550560babd3e616eaab4054d66d58caa33"
+          "pylcm @
+          git+https://github.com/OpenSourceEconomics/pylcm.git@56cb8cf2cf6879725325c77a9ad167083b00728c"
       - name: Install aca-model with test deps
         run: pip install -e . pytest pytest-xdist pdbp
       - name: Run pytest

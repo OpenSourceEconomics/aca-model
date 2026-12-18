@@ -66,8 +66,9 @@ def build_model_spec(
             `log_ft_wage_std`, `adj_wage_hours_*`) used only at grid-build
             time to size the assets-floor to `-max_annual_labor_income`.
         pref_type_grid: Pref-type `DiscreteGrid`. Pass
-            `DiscreteGrid(PrefType)` for the production 3-type layout,
-            or a compact variant (e.g. `DiscreteGrid(BenchmarkPrefType)`).
+            `DiscreteGrid(category_class=PrefType)` for the production 3-type
+            layout, or a compact variant (e.g.
+            `DiscreteGrid(category_class=BenchmarkPrefType)`).
         solver: `"brute_force"` (the default), `"dcegm"` or `"nbegm"`. DC-EGM
             swaps the spec to its post-decision form: savings-form assets laws,
             broadcast `resources`/`savings`/`inverse_marginal_utility`
@@ -194,10 +195,10 @@ def build_derived_categoricals(
     `is_married` and `pref_type`.
     """
     return {
-        "good_health": DiscreteGrid(GoodHealth),
-        "is_married": DiscreteGrid(IsMarried),
-        "his": DiscreteGrid(HealthInsuranceState),
-        "target_his": DiscreteGrid(HealthInsuranceState),
+        "good_health": DiscreteGrid(category_class=GoodHealth),
+        "is_married": DiscreteGrid(category_class=IsMarried),
+        "his": DiscreteGrid(category_class=HealthInsuranceState),
+        "target_his": DiscreteGrid(category_class=HealthInsuranceState),
         "pref_type": pref_type_grid,
     }
 

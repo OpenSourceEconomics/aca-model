@@ -468,9 +468,15 @@ def age_stages(
     stages = (
         ((config.start_age, config.ss_early_age), ("nomc_inelig", "dimc_inelig")),
         ((config.ss_early_age, config.medicare_age), ("nomc_choose", "dimc_choose")),
-        ((config.medicare_age, config.ss_forced_age), ("forced_choose",) * 2),
-        ((config.ss_forced_age, config.work_forced_out_age), ("forced_forced",) * 2),
-        ((config.work_forced_out_age, config.end_age), ("forcedout",) * 2),
+        (
+            (config.medicare_age, config.ss_forced_age),
+            ("forced_choose", "forced_choose"),
+        ),
+        (
+            (config.ss_forced_age, config.work_forced_out_age),
+            ("forced_forced", "forced_forced"),
+        ),
+        ((config.work_forced_out_age, config.end_age), ("forcedout", "forcedout")),
     )
     return tuple(
         ((start, min(stop, final_age)), branches) for (start, stop), branches in stages
@@ -689,17 +695,17 @@ def build_states(spec: RegimeSpec, grids: Grids) -> dict:
 
     states: dict = {}
     states["health"] = DiscreteGrid(
-        Health if spec["mc"] == "oamc" else HealthWithDisability,
+        category_class=Health if spec["mc"] == "oamc" else HealthWithDisability,
     )
     if can_work:
         states["log_ft_wage_res"] = grids.wage_res
     if can_work and spec["his"] != "tied":
         states["lagged_labor_supply"] = DiscreteGrid(
-            LaggedLaborSupply,
+            category_class=LaggedLaborSupply,
         )
     if spec["ss"] == "choose":
         states["claimed_ss"] = DiscreteGrid(
-            ClaimedSS,
+            category_class=ClaimedSS,
         )
     return states
 
@@ -716,11 +722,11 @@ def build_actions(spec: RegimeSpec, grids: Grids) -> dict:
     """
     actions: dict = {}
     if spec["ss"] == "choose":
-        actions["claim_ss"] = DiscreteGrid(ClaimedSS)
+        actions["claim_ss"] = DiscreteGrid(category_class=ClaimedSS)
     if spec["canwork"] == "canwork":
-        actions["labor_supply"] = DiscreteGrid(LaborSupply)
+        actions["labor_supply"] = DiscreteGrid(category_class=LaborSupply)
     if spec["his"] == "nongroup" and spec["mc"] == "nomc":
-        actions["buy_private"] = DiscreteGrid(BuyPrivate)
+        actions["buy_private"] = DiscreteGrid(category_class=BuyPrivate)
     actions["consumption_dollars"] = grids.consumption_dollars
     return actions
 
@@ -999,7 +1005,7 @@ def build_model_states(grids: Grids) -> dict:
         "lagged_hcc_persistent": grids.hcc_persistent,
         "lagged_hcc_transitory": grids.hcc_transitory,
         "spousal_income": DiscreteGrid(
-            SpousalIncome,
+            category_class=SpousalIncome,
         ),
         "pref_type": grids.pref_type,
     }

@@ -20,28 +20,34 @@ ATOL = 1.0
 
 # Simplified tax schedules (2 brackets: 0% below standard deduction, 20% above)
 INCOME_TAX_SCHEDULE = MappingLeaf(
-    {
-        "brackets_lower": jnp.array([[0.0, 12000.0]]),
-        "brackets_upper": jnp.array([[12000.0, jnp.inf]]),
-        "marginal_rates": jnp.array([[0.0, 0.2]]),
-        "after_tax_at_lower": jnp.array([[0.0, 12000.0]]),
-    }
+    frozendict(
+        {
+            "brackets_lower": jnp.array([[0.0, 12000.0]]),
+            "brackets_upper": jnp.array([[12000.0, jnp.inf]]),
+            "marginal_rates": jnp.array([[0.0, 0.2]]),
+            "after_tax_at_lower": jnp.array([[0.0, 12000.0]]),
+        }
+    )
 )
 PAYROLL_TAX_SCHEDULE = MappingLeaf(
-    {
-        "brackets_lower": jnp.array([0.0]),
-        "brackets_upper": jnp.array([jnp.inf]),
-        "marginal_rates": jnp.array([0.0765]),
-        "taxes_at_lower": jnp.array([0.0]),
-    }
+    frozendict(
+        {
+            "brackets_lower": jnp.array([0.0]),
+            "brackets_upper": jnp.array([jnp.inf]),
+            "marginal_rates": jnp.array([0.0765]),
+            "taxes_at_lower": jnp.array([0.0]),
+        }
+    )
 )
 SS_TAX_SCHEDULE = MappingLeaf(
-    {
-        "brackets_lower": jnp.array([[25000.0, 34000.0]]),
-        "brackets_upper": jnp.array([[34000.0, jnp.inf]]),
-        "fraction_considered": jnp.array([[0.5, 0.85]]),
-        "ben_fraction_prov_income": 0.5,
-    }
+    frozendict(
+        {
+            "brackets_lower": jnp.array([[25000.0, 34000.0]]),
+            "brackets_upper": jnp.array([[34000.0, jnp.inf]]),
+            "fraction_considered": jnp.array([[0.5, 0.85]]),
+            "ben_fraction_prov_income": 0.5,
+        }
+    )
 )
 
 
