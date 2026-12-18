@@ -4,7 +4,7 @@ Ported from struct-ret/src/model/baseline/soc_sec_pensions_taxes.py.
 """
 
 import jax.numpy as jnp
-from lcm.typing import Age, FloatND, IntND, Period, ScalarFloat
+from lcm.typing import Age, ContinuousState, FloatND, IntND, Period, ScalarFloat
 
 from aca_model.config import MODEL_CONFIG
 
@@ -40,7 +40,7 @@ def full_benefit(
 
 
 def benefit(
-    pension_wealth: FloatND,
+    pension_wealth: ContinuousState,
     imp_fraction_receiving: FloatND,
     epdv_constant_pension: FloatND,
     period: Period,
@@ -165,7 +165,7 @@ def wealth(
     full_benefit: FloatND,
     epdv_constant_pension: FloatND,
     period: Period,
-) -> FloatND:
+) -> ContinuousState:
     """Imputed pension wealth (French & Jones 2011, eq. D.3): `pw_t = Γ_t · pbmax_t`.
 
     The annuity factor `Γ_t` (`epdv_constant_pension`) already carries the
@@ -177,7 +177,7 @@ def wealth(
 
 
 def wealth_next_before_adjustment(
-    pension_wealth: FloatND,
+    pension_wealth: ContinuousState,
     pension_benefit: FloatND,
     pension_accrual: FloatND,
     rate_of_return: ScalarFloat,
