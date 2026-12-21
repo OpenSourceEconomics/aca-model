@@ -15,7 +15,7 @@ from typing import Any
 
 from jax.typing import ArrayLike
 from lcm import AgeGrid, DiscreteGrid, Model
-from lcm.solvers import GridSearch
+from lcm.solvers import FactoredGridSearch, GridSearch
 from lcm.typing import UserParams
 
 from aca_model.aca.health_insurance import PolicyVariant
@@ -45,6 +45,7 @@ def build_model_spec(
     consumption_dollars_points: tuple[float, ...] | None = None,
     final_age: int = MODEL_CONFIG.end_age,
     lottery_contraction: bool = False,
+    factored_grid_search: bool = False,
 ) -> dict[str, Any]:
     """Return the domain keyword arguments of `lcm.Model` for the retirement model.
 
@@ -85,6 +86,9 @@ def build_model_spec(
             `select_horizon_params`).
         lottery_contraction: Whether grid-search regimes take the expectation
             over eligible draws once per kernel call; see `GridSearch`.
+        factored_grid_search: Whether grid-search regimes are solved by
+            `FactoredGridSearch`, which plans its own expectations and so
+            excludes `lottery_contraction`.
 
     Returns:
         Keyword arguments for `lcm.Model` describing 19 regimes (18
@@ -131,9 +135,20 @@ def build_model_spec(
             if len(laws) != len(regime.state_transitions):
                 regimes[source] = regime.replace(state_transitions=laws)
 
-    if lottery_contraction:
+    if factored_grid_search and lottery_contraction:
+        msg = (
+            "factored_grid_search=True excludes lottery_contraction=True: "
+            "FactoredGridSearch plans its own expectations."
+        )
+        raise ValueError(msg)
+    if factored_grid_search or lottery_contraction:
+        grid_search = (
+            FactoredGridSearch()
+            if factored_grid_search
+            else GridSearch(lottery_contraction=True)
+        )
         regimes = {
-            name: regime.replace(solver=GridSearch(lottery_contraction=True))
+            name: regime.replace(solver=grid_search)
             if isinstance(regime.solver, GridSearch)
             else regime
             for name, regime in regimes.items()

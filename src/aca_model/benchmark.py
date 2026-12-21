@@ -63,6 +63,7 @@ def create_benchmark_model(
     grid_config: GridConfig = BENCHMARK_GRID_CONFIG,
     final_age: int = MODEL_CONFIG.end_age,
     lottery_contraction: bool = False,
+    factored_grid_search: bool = False,
     **model_options: Any,
 ) -> Model:
     """Create the aca baseline with `BENCHMARK_GRID_CONFIG` and frozen fixed_params.
@@ -79,6 +80,7 @@ def create_benchmark_model(
             full horizon; the frozen age-indexed parameters cover it, and a
             shorter horizon reads a prefix of them.
         lottery_contraction: Forwarded to `build_model_spec`.
+        factored_grid_search: Forwarded to `build_model_spec`.
         **model_options: Generic `lcm.Model` options forwarded to
             `create_model`, e.g. `execution_config` or an `initial_nodes`
             override.
@@ -91,6 +93,7 @@ def create_benchmark_model(
         pref_type_grid=pref_type_grid,
         final_age=final_age,
         lottery_contraction=lottery_contraction,
+        factored_grid_search=factored_grid_search,
     )
     return create_model(spec=spec, fixed_params=fixed_params, **model_options)
 

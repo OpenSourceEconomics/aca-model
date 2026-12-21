@@ -10,7 +10,7 @@ from lcm import (
     PiecewiseLinSpacedGrid,
     RouwenhorstAR1Process,
 )
-from lcm.solvers import GridSearch
+from lcm.solvers import FactoredGridSearch, GridSearch
 
 from aca_model.agent.preferences import BenchmarkPrefType
 from aca_model.baseline.regimes import REGIME_SPECS
@@ -270,3 +270,47 @@ def test_benchmark_regimes_search_grids_with_the_requested_lottery_contraction(
     assert {regime.solver for regime in model.user_regimes.values()} == {
         GridSearch(lottery_contraction=lottery_contraction)
     }
+
+
+def test_benchmark_regimes_use_factored_grid_search_when_requested() -> None:
+    """Every benchmark regime is solved by `FactoredGridSearch` on request."""
+    model = create_benchmark_model(
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
+        final_age=53,
+        factored_grid_search=True,
+    )
+    assert {regime.solver for regime in model.user_regimes.values()} == {
+        FactoredGridSearch()
+    }
+
+
+def test_benchmark_spec_refuses_factored_grid_search_with_lottery_contraction() -> None:
+    """`FactoredGridSearch` and `lottery_contraction` exclude each other."""
+    with pytest.raises(ValueError, match="excludes lottery_contraction"):
+        create_benchmark_model(
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
+            final_age=53,
+            lottery_contraction=True,
+            factored_grid_search=True,
+        )
+
+
+def test_factored_grid_search_reproduces_grid_search_values() -> None:
+    """Three-period benchmark values agree between the two grid searches."""
+    values = {}
+    for factored in (False, True):
+        model = create_benchmark_model(
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
+            final_age=53,
+            factored_grid_search=factored,
+        )
+        _, _, params = get_benchmark_params(model=model, final_age=53)
+        solution = model.solve(params=params, log_level="off")
+        values[factored] = {
+            (period, name): np.asarray(array)
+            for period, regimes in solution.values.items()
+            for name, array in regimes.items()
+        }
+    assert values[True].keys() == values[False].keys()
+    for key, expected in values[False].items():
+        np.testing.assert_allclose(values[True][key], expected, rtol=1e-9, err_msg=key)
