@@ -143,7 +143,7 @@ def build_model_spec(
         raise ValueError(msg)
     if factored_grid_search or lottery_contraction:
         grid_search = (
-            FactoredGridSearch()
+            FactoredGridSearch(verbose=True)
             if factored_grid_search
             else GridSearch(lottery_contraction=True)
         )
