@@ -13,9 +13,11 @@ import inspect
 import jax.numpy as jnp
 import pytest
 from dags import concatenate_functions
+from lcm.regime import FunctionEntry
+from lcm.typing import FunctionName
 
 from aca_model.aca.health_insurance import PolicyVariant
-from aca_model.aca.regimes._overrides import apply_aca_overrides
+from aca_model.aca.regimes._functions import build_aca_functions
 from aca_model.agent.labor_market import LaborSupply
 from aca_model.baseline import health_insurance
 from aca_model.baseline.health_insurance import BuyPrivate
@@ -35,19 +37,34 @@ def _is_base_premium(func: object) -> bool:
     ).startswith("premium")
 
 
+def _aca_functions(
+    *,
+    baseline: frozendict[FunctionName, FunctionEntry],
+    regime: str,
+    policy: PolicyVariant,
+) -> frozendict[FunctionName, FunctionEntry]:
+    """Model-level functions together with the regime's functions under `policy`."""
+    return build_model_functions() | build_aca_functions(
+        baseline=baseline, spec=REGIME_SPECS[regime], policy=policy
+    )
+
+
 def _aca_premium(policy: PolicyVariant, spousal_income: int) -> float:
     """Evaluate `hic_premium` of a non-Medicaid household buying private cover."""
     spec = REGIME_SPECS[REGIME]
-    functions = {**build_model_functions(), **_build_functions(spec)}
     risk_rated = {
         name: (lambda: jnp.asarray(RISK_RATED_PREMIUM))
         if _is_base_premium(func)
         else func
-        for name, func in functions.items()
+        for name, func in _build_functions(spec).items()
+    }
+    functions = {
+        name: func
+        for name, func in _aca_functions(
+            baseline=frozendict(risk_rated), regime=REGIME, policy=policy
+        ).items()
         if callable(func)
     }
-    overridden = apply_aca_overrides(frozendict(risk_rated), spec, policy)
-    functions = {name: func for name, func in overridden.items() if callable(func)}
     functions["is_medicaid_eligible"] = lambda: jnp.asarray(False)
     combined = concatenate_functions(
         functions, targets=["hic_premium"], return_type="tuple"
@@ -89,16 +106,15 @@ def test_aca_non_group_risk_prediction_is_registered_only_without_reform(
     policy: PolicyVariant,
 ) -> None:
     """The community-rated premium does not register a risk prediction node."""
-    functions = {**build_model_functions(), **_build_functions(REGIME_SPECS[REGIME])}
-    overridden = apply_aca_overrides(
-        frozendict(functions), REGIME_SPECS[REGIME], policy
+    functions = _aca_functions(
+        baseline=_build_functions(REGIME_SPECS[REGIME]), regime=REGIME, policy=policy
     )
     expected = (
         health_insurance.hcc_insurer_predicted
         if policy == PolicyVariant.ACA_ONLY_MEDICAID_EXPANSION
         else None
     )
-    assert overridden.get("predicted_hcc_insurer") is expected
+    assert functions.get("predicted_hcc_insurer") is expected
 
 
 RISK_RATED_PREMIUM_PARAMS = frozenset(
@@ -114,12 +130,8 @@ RISK_RATED_PREMIUM_PARAMS = frozenset(
 
 def _free_arguments(policy: PolicyVariant, regime: str) -> frozenset[str]:
     """Arguments of a non-group regime's DAG that no function of it produces."""
-    spec = REGIME_SPECS[regime]
-    functions = {**build_model_functions(), **_build_functions(spec)}
-    functions = apply_aca_overrides(
-        frozendict({n: func for n, func in functions.items() if callable(func)}),
-        spec,
-        policy,
+    functions = _aca_functions(
+        baseline=_build_functions(REGIME_SPECS[regime]), regime=regime, policy=policy
     )
     arguments = {
         name
