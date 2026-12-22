@@ -1,10 +1,9 @@
-@../.ai-instructions/profiles/tier-a.md @../.ai-instructions/modules/jax.md
-@../.ai-instructions/modules/ml-econometrics.md
-@../.ai-instructions/modules/optimagic.md @../.ai-instructions/modules/pandas.md
-@../.ai-instructions/modules/plotting.md
-@../.ai-instructions/modules/project-structure.md @../.ai-instructions/modules/pytask.md
-
 # aca-model
+
+Shared standards, binding here: before the first edit, test or review, read
+`../.ai-instructions/AGENTS.md` and each file in `../.ai-instructions/modules/` that
+matches your work (math, jax, optimagic, beartype, pandas, plotting, pytask and
+project-structure), unless its text is already in your context.
 
 ## Build & Test
 

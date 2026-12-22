@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-from _lcm.simulation.additional_targets import _collect_all_available_targets
 from lcm import (
     DiscreteGrid,
     GridBreakpoint,
@@ -11,7 +10,7 @@ from lcm import (
     PiecewiseLinSpacedGrid,
     RouwenhorstAR1Process,
 )
-from lcm.solvers import GridSearch
+from lcm.solvers import FactoredGridSearch, GridSearch
 
 from aca_model.agent.preferences import BenchmarkPrefType
 from aca_model.baseline.regimes import REGIME_SPECS
@@ -53,7 +52,7 @@ def test_benchmark_model_builds_with_the_current_pylcm_grid_api(
 def test_benchmark_model_with_final_age_53_has_three_periods() -> None:
     """Ages 51, 52 and 53 make three periods; everybody is dead at 53."""
     model = create_benchmark_model(
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType), final_age=53
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType), final_age=53
     )
     assert model.n_periods == 3
 
@@ -121,6 +120,7 @@ def test_benchmark_panel_exposes_hic_premium_and_wage_targets(
     assert (defined_wage > 0).all()
 
 
+@pytest.mark.long_running
 def test_benchmark_model_offers_uncompensated_care_targets(
     benchmark_model: Model,
 ) -> None:
@@ -132,13 +132,20 @@ def test_benchmark_model_offers_uncompensated_care_targets(
     states rather than offered as a target.
     """
     model = benchmark_model
-    available = _collect_all_available_targets(model._regimes)  # noqa: SLF001
+    _, _, params = get_benchmark_params(model=model)
+    result = model.simulate(
+        params=params,
+        initial_conditions=get_benchmark_initial_conditions(
+            model=model, n_agents=2, seed=0
+        ),
+        log_level="off",
+    )
     assert {
         "transfers",
         "consumption_dollars_floor",
         "is_married",
         "good_health",
-    } <= available
+    } <= set(result.available_targets)
 
 
 @pytest.mark.long_running
@@ -256,10 +263,33 @@ def test_benchmark_regimes_search_grids_with_the_requested_lottery_contraction(
 ) -> None:
     """Every benchmark regime solves by grid search with the requested contraction."""
     model = create_benchmark_model(
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         final_age=53,
         lottery_contraction=lottery_contraction,
     )
     assert {regime.solver for regime in model.user_regimes.values()} == {
         GridSearch(lottery_contraction=lottery_contraction)
     }
+
+
+def test_benchmark_regimes_use_factored_grid_search_when_requested() -> None:
+    """Every benchmark regime is solved by `FactoredGridSearch` on request."""
+    model = create_benchmark_model(
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
+        final_age=53,
+        factored_grid_search=True,
+    )
+    assert {regime.solver for regime in model.user_regimes.values()} == {
+        FactoredGridSearch()
+    }
+
+
+def test_benchmark_spec_refuses_factored_grid_search_with_lottery_contraction() -> None:
+    """`FactoredGridSearch` and `lottery_contraction` exclude each other."""
+    with pytest.raises(ValueError, match="excludes lottery_contraction"):
+        create_benchmark_model(
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
+            final_age=53,
+            lottery_contraction=True,
+            factored_grid_search=True,
+        )

@@ -26,7 +26,7 @@ from aca_model.config import MODEL_AGES, MODEL_CONFIG
 N_PERIODS = MODEL_CONFIG.end_age - MODEL_CONFIG.start_age
 SURVIVAL = jnp.ones((N_PERIODS, 3)) * 0.99
 MEDICAID_SCHEDULE = MappingLeaf(
-    {"income_threshold": jnp.array([16104.6, 21707.4, 21707.4])}
+    frozendict({"income_threshold": jnp.array([16104.6, 21707.4, 21707.4])})
 )
 
 # Under 65, not categorically eligible, MAGI below 138% FPL: eligible only

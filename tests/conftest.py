@@ -26,7 +26,9 @@ def benchmark_model() -> Model:
 
     The same model as `make_baseline_model(grid_config=BENCHMARK_GRID_CONFIG)`.
     """
-    return create_benchmark_model(pref_type_grid=DiscreteGrid(BenchmarkPrefType))
+    return create_benchmark_model(
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType)
+    )
 
 
 @pytest.fixture(scope="session")

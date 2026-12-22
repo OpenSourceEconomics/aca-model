@@ -63,7 +63,7 @@ def _build_regimes(solver: SolverName) -> dict[str, Regime]:
         grid_config=_EGM_GRID_CONFIG,
         pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
         wage_params=_WAGE_PARAMS,
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         solver=solver,
     )
 
@@ -74,7 +74,7 @@ def _build_model_with(solver: SolverName, grid_config: GridConfig) -> Model:
             pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
             wage_params=_WAGE_PARAMS,
             grid_config=grid_config,
-            pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
             solver=solver,
         ),
         fixed_params=_FIXED_PARAMS,
@@ -90,7 +90,7 @@ def _grids() -> Grids:
         grid_config=_EGM_GRID_CONFIG,
         pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
         wage_params=_WAGE_PARAMS,
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
     )
 
 
@@ -146,7 +146,7 @@ def test_build_nbegm_solver_forwards_the_jump_read_mode() -> None:
         grid_config=grid_config,
         pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
         wage_params=_WAGE_PARAMS,
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
     )
     solver = build_nbegm_solver(grids)
     assert solver.jump_read == "bridged"
@@ -310,7 +310,7 @@ def test_nbegm_builds_every_aca_policy_variant(policy: PolicyVariant) -> None:
             policy=policy,
             wage_params=_WAGE_PARAMS,
             grid_config=grid_config,
-            pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
             solver="nbegm",
         ),
         fixed_params=aca_fixed_params(fixed_params=_FIXED_PARAMS, policy=policy),
@@ -321,7 +321,7 @@ def test_nbegm_builds_every_aca_policy_variant(policy: PolicyVariant) -> None:
         grid_config=grid_config,
         pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
         wage_params=_WAGE_PARAMS,
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         solver="nbegm",
     )
     assert isinstance(regimes[_M1_REGIME].solver, NBEGM)
@@ -345,7 +345,7 @@ def test_nbegm_aca_variants_leave_no_free_buy_private_params(
             policy=policy,
             wage_params=_WAGE_PARAMS,
             grid_config=grid_config,
-            pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
             solver="nbegm",
         ),
         fixed_params=aca_fixed_params(fixed_params=_FIXED_PARAMS, policy=policy),

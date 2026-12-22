@@ -33,7 +33,7 @@ def make_baseline_model(*, grid_config: GridConfig = _PLAIN_LAW_GRID_CONFIG) -> 
             pia_aime_grid=fixed_params["pia_aime_grid"],
             wage_params=wage_params,
             grid_config=grid_config,
-            pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         ),
         fixed_params=fixed_params,
     )
@@ -70,7 +70,7 @@ def make_aca_model(
             policy=policy,
             wage_params=wage_params,
             grid_config=grid_config,
-            pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
         ),
         fixed_params=aca_fixed_params(fixed_params=fixed_params, policy=policy),
     )

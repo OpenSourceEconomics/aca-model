@@ -34,7 +34,7 @@ def build_aca_regimes(policy: PolicyVariant) -> dict:
         grid_config=BENCHMARK_GRID_CONFIG,
         pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
         wage_params=_WAGE_PARAMS,
-        pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+        pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
     )
 
 
@@ -42,7 +42,7 @@ _GRIDS = build_grids(
     grid_config=BENCHMARK_GRID_CONFIG,
     pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],
     wage_params=_WAGE_PARAMS,
-    pref_type_grid=DiscreteGrid(BenchmarkPrefType),
+    pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
 )
 
 
@@ -57,9 +57,10 @@ def test_model_creates_successfully(baseline_model: Model) -> None:
 
 
 def test_model_age_range(baseline_model: Model) -> None:
-    model = baseline_model
-    assert model.ages.values[0] == 51.0
-    assert model.ages.values[-1] == 96.0
+    ages = baseline_model.ages
+    assert ages is not None
+    assert ages.values[0] == 51.0
+    assert ages.values[-1] == 96.0
 
 
 def test_dead_regime_is_terminal(baseline_model: Model) -> None:
@@ -150,7 +151,12 @@ def test_all_non_terminal_regimes_have_core_states() -> None:
         regime = build_regime(name)
         assert "health" in regime.states
     model_states = build_model_states(_GRIDS)
-    for state_name in ("spousal_income", "assets", "lagged_hcc_persistent", "lagged_hcc_transitory"):
+    for state_name in (
+        "spousal_income",
+        "assets",
+        "lagged_hcc_persistent",
+        "lagged_hcc_transitory",
+    ):
         assert state_name in model_states
 
 
