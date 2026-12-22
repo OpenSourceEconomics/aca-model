@@ -6,9 +6,9 @@ build_common_functions. No policy logic, no HIS-specific conditionals.
 
 import functools
 import itertools
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Literal, TypedDict
+from typing import Literal
 
 import jax.numpy as jnp
 import numpy as np
@@ -35,14 +35,24 @@ from lcm.consumption_savings_regime import (
     LiquidMargin,
     post_decision_lower_bound,
 )
+from lcm.regime import (
+    ActionEntry,
+    ConstraintEntry,
+    FunctionEntry,
+    StateEntry,
+    StateTransitionEntry,
+)
 from lcm.solvers import OneMarginSolver
 from lcm.typing import (
+    ActionName,
     BoolND,
     FloatND,
+    FunctionName,
     IntND,
     Period,
     RegimeName,
     ScalarInt,
+    StateName,
 )
 
 from aca_model.agent import (
@@ -58,8 +68,9 @@ from aca_model.baseline.health_insurance import BuyPrivate
 from aca_model.config import MODEL_AGES, MODEL_CONFIG, GridConfig
 from aca_model.environment import pensions, social_security, taxes
 from aca_model.environment.social_security import ClaimedSS
+from aca_model.typing import WageParams
 
-SolverName = Literal["brute_force", "dcegm", "nbegm"]
+type SolverName = Literal["brute_force", "dcegm", "nbegm"]
 
 # The liquid Euler margin every EGM-solved ACA regime shares. `resources` is
 # post-transfer cash-on-hand (`max(cash_on_hand, floor)`) and `savings` is the
@@ -75,7 +86,13 @@ ACA_LIQUID_MARGIN = LiquidMargin(
 
 
 def build_alive_regime(
-    *, egm_solver: OneMarginSolver | None, **regime_kwargs: Any
+    *,
+    egm_solver: OneMarginSolver | None,
+    states: frozendict[StateName, StateEntry],
+    state_transitions: frozendict[StateName, StateTransitionEntry],
+    actions: frozendict[ActionName, ActionEntry],
+    functions: frozendict[FunctionName, FunctionEntry],
+    constraints: frozendict[FunctionName, ConstraintEntry] = frozendict(),
 ) -> Regime:
     """Build one alive regime, declaring the liquid margin when EGM solves it.
 
@@ -84,9 +101,21 @@ def build_alive_regime(
     and hands them to the solver, which takes numerical configuration only.
     """
     if egm_solver is None:
-        return Regime(**regime_kwargs)
+        return Regime(
+            states=states,
+            state_transitions=state_transitions,
+            actions=actions,
+            functions=functions,
+            constraints=constraints,
+        )
     return ConsumptionSavingsRegime(
-        solver=egm_solver, liquid=ACA_LIQUID_MARGIN, **regime_kwargs
+        solver=egm_solver,
+        liquid=ACA_LIQUID_MARGIN,
+        states=states,
+        state_transitions=state_transitions,
+        actions=actions,
+        functions=functions,
+        constraints=constraints,
     )
 
 
@@ -113,7 +142,8 @@ class RegimeId:
     dead: ScalarInt
 
 
-class RegimeSpec(TypedDict):
+@dataclass(frozen=True, kw_only=True)
+class RegimeSpec:
     """Structural decomposition of a regime: (HIS, Medicare, SS, work) axes."""
 
     his: Literal["retiree", "tied", "nongroup"]
@@ -123,116 +153,64 @@ class RegimeSpec(TypedDict):
 
 
 # {his}_{mc}_{ss}_{canwork}
-REGIME_SPECS: dict[str, RegimeSpec] = {
-    "retiree_nomc_inelig_canwork": {
-        "his": "retiree",
-        "mc": "nomc",
-        "ss": "inelig",
-        "canwork": "canwork",
-    },
-    "tied_nomc_inelig_canwork": {
-        "his": "tied",
-        "mc": "nomc",
-        "ss": "inelig",
-        "canwork": "canwork",
-    },
-    "nongroup_nomc_inelig_canwork": {
-        "his": "nongroup",
-        "mc": "nomc",
-        "ss": "inelig",
-        "canwork": "canwork",
-    },
-    "retiree_dimc_inelig_canwork": {
-        "his": "retiree",
-        "mc": "dimc",
-        "ss": "inelig",
-        "canwork": "canwork",
-    },
-    "nongroup_dimc_inelig_canwork": {
-        "his": "nongroup",
-        "mc": "dimc",
-        "ss": "inelig",
-        "canwork": "canwork",
-    },
-    "retiree_nomc_choose_canwork": {
-        "his": "retiree",
-        "mc": "nomc",
-        "ss": "choose",
-        "canwork": "canwork",
-    },
-    "tied_nomc_choose_canwork": {
-        "his": "tied",
-        "mc": "nomc",
-        "ss": "choose",
-        "canwork": "canwork",
-    },
-    "nongroup_nomc_choose_canwork": {
-        "his": "nongroup",
-        "mc": "nomc",
-        "ss": "choose",
-        "canwork": "canwork",
-    },
-    "retiree_dimc_choose_canwork": {
-        "his": "retiree",
-        "mc": "dimc",
-        "ss": "choose",
-        "canwork": "canwork",
-    },
-    "nongroup_dimc_choose_canwork": {
-        "his": "nongroup",
-        "mc": "dimc",
-        "ss": "choose",
-        "canwork": "canwork",
-    },
-    "retiree_oamc_choose_canwork": {
-        "his": "retiree",
-        "mc": "oamc",
-        "ss": "choose",
-        "canwork": "canwork",
-    },
-    "tied_oamc_choose_canwork": {
-        "his": "tied",
-        "mc": "oamc",
-        "ss": "choose",
-        "canwork": "canwork",
-    },
-    "nongroup_oamc_choose_canwork": {
-        "his": "nongroup",
-        "mc": "oamc",
-        "ss": "choose",
-        "canwork": "canwork",
-    },
-    "retiree_oamc_forced_canwork": {
-        "his": "retiree",
-        "mc": "oamc",
-        "ss": "forced",
-        "canwork": "canwork",
-    },
-    "tied_oamc_forced_canwork": {
-        "his": "tied",
-        "mc": "oamc",
-        "ss": "forced",
-        "canwork": "canwork",
-    },
-    "nongroup_oamc_forced_canwork": {
-        "his": "nongroup",
-        "mc": "oamc",
-        "ss": "forced",
-        "canwork": "canwork",
-    },
-    "retiree_oamc_forced_forcedout": {
-        "his": "retiree",
-        "mc": "oamc",
-        "ss": "forced",
-        "canwork": "forcedout",
-    },
-    "nongroup_oamc_forced_forcedout": {
-        "his": "nongroup",
-        "mc": "oamc",
-        "ss": "forced",
-        "canwork": "forcedout",
-    },
-}
+REGIME_SPECS: frozendict[RegimeName, RegimeSpec] = frozendict(
+    {
+        "retiree_nomc_inelig_canwork": RegimeSpec(
+            his="retiree", mc="nomc", ss="inelig", canwork="canwork"
+        ),
+        "tied_nomc_inelig_canwork": RegimeSpec(
+            his="tied", mc="nomc", ss="inelig", canwork="canwork"
+        ),
+        "nongroup_nomc_inelig_canwork": RegimeSpec(
+            his="nongroup", mc="nomc", ss="inelig", canwork="canwork"
+        ),
+        "retiree_dimc_inelig_canwork": RegimeSpec(
+            his="retiree", mc="dimc", ss="inelig", canwork="canwork"
+        ),
+        "nongroup_dimc_inelig_canwork": RegimeSpec(
+            his="nongroup", mc="dimc", ss="inelig", canwork="canwork"
+        ),
+        "retiree_nomc_choose_canwork": RegimeSpec(
+            his="retiree", mc="nomc", ss="choose", canwork="canwork"
+        ),
+        "tied_nomc_choose_canwork": RegimeSpec(
+            his="tied", mc="nomc", ss="choose", canwork="canwork"
+        ),
+        "nongroup_nomc_choose_canwork": RegimeSpec(
+            his="nongroup", mc="nomc", ss="choose", canwork="canwork"
+        ),
+        "retiree_dimc_choose_canwork": RegimeSpec(
+            his="retiree", mc="dimc", ss="choose", canwork="canwork"
+        ),
+        "nongroup_dimc_choose_canwork": RegimeSpec(
+            his="nongroup", mc="dimc", ss="choose", canwork="canwork"
+        ),
+        "retiree_oamc_choose_canwork": RegimeSpec(
+            his="retiree", mc="oamc", ss="choose", canwork="canwork"
+        ),
+        "tied_oamc_choose_canwork": RegimeSpec(
+            his="tied", mc="oamc", ss="choose", canwork="canwork"
+        ),
+        "nongroup_oamc_choose_canwork": RegimeSpec(
+            his="nongroup", mc="oamc", ss="choose", canwork="canwork"
+        ),
+        "retiree_oamc_forced_canwork": RegimeSpec(
+            his="retiree", mc="oamc", ss="forced", canwork="canwork"
+        ),
+        "tied_oamc_forced_canwork": RegimeSpec(
+            his="tied", mc="oamc", ss="forced", canwork="canwork"
+        ),
+        "nongroup_oamc_forced_canwork": RegimeSpec(
+            his="nongroup", mc="oamc", ss="forced", canwork="canwork"
+        ),
+        "retiree_oamc_forced_forcedout": RegimeSpec(
+            his="retiree", mc="oamc", ss="forced", canwork="forcedout"
+        ),
+        "nongroup_oamc_forced_forcedout": RegimeSpec(
+            his="nongroup", mc="oamc", ss="forced", canwork="forcedout"
+        ),
+    }
+)
 
 config = MODEL_CONFIG
 
@@ -243,9 +221,9 @@ class Grids:
     aime: PiecewiseLinSpacedGrid
     pension_wealth: LinSpacedGrid
     consumption_dollars: IrregSpacedGrid
-    wage_res: Any
-    hcc_persistent: Any
-    hcc_transitory: Any
+    wage_res: RouwenhorstAR1Process
+    hcc_persistent: RouwenhorstAR1Process
+    hcc_transitory: NormalIIDProcess
     pref_type: DiscreteGrid
     grid_config: GridConfig
     """Grid sizes and numerical settings used to construct each solver."""
@@ -284,7 +262,7 @@ def build_grids(
     *,
     grid_config: GridConfig,
     pia_aime_grid: ArrayLike,
-    wage_params: Mapping[str, Any],
+    wage_params: WageParams,
     pref_type_grid: DiscreteGrid,
     consumption_dollars_points: tuple[float, ...] | None = None,
 ) -> Grids:
@@ -422,7 +400,7 @@ def _build_aime_grid(
 
 def _compute_max_annual_labor_income(
     *,
-    wage_params: Mapping[str, Any],
+    wage_params: WageParams,
     wage_res_grid: RouwenhorstAR1Process,
 ) -> float:
     """Return the annual labor income at the top of the wage grid.
@@ -437,10 +415,10 @@ def _compute_max_annual_labor_income(
         max_wage = exp(max(log_ft_wage_mean) + log_ft_wage_std * max(wage_res))
         income   = max_wage * max_hours**(1 + exp) * int**(-exp)
     """
-    log_ft_wage_mean = wage_params["log_ft_wage_mean"]
-    log_ft_wage_std = float(wage_params["log_ft_wage_std"])
-    adj_wage_hours_exp = float(wage_params["adj_wage_hours_exp"])
-    adj_wage_hours_int = float(wage_params["adj_wage_hours_int"])
+    log_ft_wage_mean = np.asarray(wage_params["log_ft_wage_mean"])
+    log_ft_wage_std = float(np.asarray(wage_params["log_ft_wage_std"]))
+    adj_wage_hours_exp = float(np.asarray(wage_params["adj_wage_hours_exp"]))
+    adj_wage_hours_int = float(np.asarray(wage_params["adj_wage_hours_int"]))
 
     max_wage_res = float(wage_res_grid.get_gridpoints().max())
     max_wage = float(
@@ -509,15 +487,17 @@ def build_entry_initial_nodes(*, ages: tuple[int, ...]) -> InitialNodes:
     )
 
 
-_STAGE_KEY = {
-    ("nomc", "inelig", "canwork"): "nomc_inelig",
-    ("dimc", "inelig", "canwork"): "dimc_inelig",
-    ("nomc", "choose", "canwork"): "nomc_choose",
-    ("dimc", "choose", "canwork"): "dimc_choose",
-    ("oamc", "choose", "canwork"): "forced_choose",
-    ("oamc", "forced", "canwork"): "forced_forced",
-    ("oamc", "forced", "forcedout"): "forcedout",
-}
+_STAGE_KEY = frozendict(
+    {
+        ("nomc", "inelig", "canwork"): "nomc_inelig",
+        ("dimc", "inelig", "canwork"): "dimc_inelig",
+        ("nomc", "choose", "canwork"): "nomc_choose",
+        ("dimc", "choose", "canwork"): "dimc_choose",
+        ("oamc", "choose", "canwork"): "forced_choose",
+        ("oamc", "forced", "canwork"): "forced_forced",
+        ("oamc", "forced", "forcedout"): "forcedout",
+    }
+)
 
 
 def transition_ages(
@@ -527,7 +507,7 @@ def transition_ages(
 
     Empty when the regime's stage starts at or after the final age of `ages`.
     """
-    key = _STAGE_KEY.get((spec["mc"], spec["ss"], spec["canwork"]))
+    key = _STAGE_KEY.get((spec.mc, spec.ss, spec.canwork))
     for (start, stop), branches in age_stages(final_age=ages[-1]):
         if key in branches:
             return tuple(age for age in ages if start <= age < stop)
@@ -557,8 +537,8 @@ def reachable_regimes(*, ages: tuple[int, ...]) -> tuple[RegimeName, ...]:
 
 
 def select_horizon_params[V](
-    *, params: Mapping[str, V], ages: tuple[int, ...]
-) -> dict[str, V]:
+    *, params: frozendict[str, V], ages: tuple[int, ...]
+) -> frozendict[str, V]:
     """Return the entries of `params` that a model over `ages` reads.
 
     `params` is written for the full horizon. The regime-level entries of
@@ -568,12 +548,14 @@ def select_horizon_params[V](
     """
     reachable = reachable_regimes(ages=ages)
     unreachable = set(REGIME_SPECS) - set(reachable)
-    if not any(REGIME_SPECS[name]["ss"] != "inelig" for name in reachable):
+    if not any(REGIME_SPECS[name].ss != "inelig" for name in reachable):
         unreachable |= CLAIMING_PARAMS
-    return {key: value for key, value in params.items() if key not in unreachable}
+    return frozendict(
+        {key: value for key, value in params.items() if key not in unreachable}
+    )
 
 
-def build_restart_initial_nodes(*, ages: Iterable[int]) -> InitialNodes:
+def build_restart_initial_nodes(*, ages: tuple[int, ...] | range) -> InitialNodes:
     """Admit every living regime active at each of `ages` as a start.
 
     A simulation restarted from the states another simulation reached at some
@@ -603,7 +585,7 @@ def next_model_age(period: Period, *, ages: tuple[int, ...]) -> FloatND:
 
 
 def _target_pair(
-    next_age: int, group: dict[str, int], *, final_age: int
+    next_age: int, group: frozendict[str, int], *, final_age: int
 ) -> tuple[int, int]:
     if next_age == final_age:
         dead = int(RegimeId.dead)
@@ -617,9 +599,9 @@ def _target_pair(
 def build_regime_edges(
     *,
     spec: RegimeSpec,
-    target_groups: tuple[dict[str, int], ...],
+    target_groups: tuple[frozendict[str, int], ...],
     ages: tuple[int, ...],
-) -> dict[RegimeName, tuple[int, ...]]:
+) -> frozendict[RegimeName, tuple[int, ...]]:
     """Map each destination to the exact source ages that can reach it."""
     # Both Medicare branches are reachable from every living regime: before 65 a
     # non-worker who becomes disabled moves onto disability Medicare.
@@ -637,24 +619,30 @@ def build_regime_edges(
         target_ids = tuple(sorted(supported_ids | {int(RegimeId.dead)}))
         for target_id in target_ids:
             grouped.setdefault(id_to_name[target_id], []).append(age)
-    return {target: tuple(source_ages) for target, source_ages in grouped.items()}
+    return frozendict(
+        {target: tuple(source_ages) for target, source_ages in grouped.items()}
+    )
 
 
 def build_model_edges(
     *, ages: tuple[int, ...] = MODEL_AGES
-) -> dict[RegimeName, dict[RegimeName, tuple[int, ...]]]:
+) -> frozendict[RegimeName, frozendict[RegimeName, tuple[int, ...]]]:
     """Declare the policy-invariant topology of the living ACA regimes."""
-    return {
-        name: build_regime_edges(spec=spec, target_groups=make_targets(name), ages=ages)
-        for name, spec in REGIME_SPECS.items()
-    }
+    return frozendict(
+        {
+            name: build_regime_edges(
+                spec=spec, target_groups=make_targets(name), ages=ages
+            )
+            for name, spec in REGIME_SPECS.items()
+        }
+    )
 
 
 def build_regime_transition(
     *,
     spec: RegimeSpec,
     transition_func: Callable[..., FloatND],
-    target_groups: tuple[dict[str, int], ...],
+    target_groups: tuple[frozendict[str, int], ...],
     ages: tuple[int, ...],
 ) -> ByAge:
     """Name each destination's probability cell at the source ages that reach it.
@@ -667,7 +655,7 @@ def build_regime_transition(
     edges = build_regime_edges(spec=spec, target_groups=target_groups, ages=ages)
     cells = build_granular_regime_transition(
         transition_func=transition_func,
-        target_ids=(int(getattr(RegimeId, target)) for target in edges),
+        target_ids=tuple(int(getattr(RegimeId, target)) for target in edges),
     )
     ages_by_targets: dict[tuple[RegimeName, ...], list[int]] = {}
     for age in transition_ages(spec, ages=ages):
@@ -685,32 +673,34 @@ def build_regime_transition(
     )
 
 
-def build_states(spec: RegimeSpec, grids: Grids) -> dict:
+def build_states(spec: RegimeSpec, grids: Grids) -> frozendict[StateName, StateEntry]:
     """Build the regime-level state dict for a non-dead regime.
 
     Contains only the spec-dependent states; the states shared by every
     living regime are broadcast from the model level (`build_model_states`).
     """
-    can_work = spec["canwork"] == "canwork"
+    can_work = spec.canwork == "canwork"
 
-    states: dict = {}
+    states: dict[StateName, StateEntry] = {}
     states["health"] = DiscreteGrid(
-        category_class=Health if spec["mc"] == "oamc" else HealthWithDisability,
+        category_class=Health if spec.mc == "oamc" else HealthWithDisability,
     )
     if can_work:
         states["log_ft_wage_res"] = grids.wage_res
-    if can_work and spec["his"] != "tied":
+    if can_work and spec.his != "tied":
         states["lagged_labor_supply"] = DiscreteGrid(
             category_class=LaggedLaborSupply,
         )
-    if spec["ss"] == "choose":
+    if spec.ss == "choose":
         states["claimed_ss"] = DiscreteGrid(
             category_class=ClaimedSS,
         )
-    return states
+    return frozendict(states)
 
 
-def build_actions(spec: RegimeSpec, grids: Grids) -> dict:
+def build_actions(
+    spec: RegimeSpec, grids: Grids
+) -> frozendict[ActionName, ActionEntry]:
     """Build the action dict for a non-dead regime.
 
     Every choice the regime's structure affords is a live action: whether to
@@ -720,15 +710,15 @@ def build_actions(spec: RegimeSpec, grids: Grids) -> dict:
     does not enter — a solver that cannot carry a choice refuses the regime
     rather than being handed a narrower one.
     """
-    actions: dict = {}
-    if spec["ss"] == "choose":
+    actions: dict[ActionName, ActionEntry] = {}
+    if spec.ss == "choose":
         actions["claim_ss"] = DiscreteGrid(category_class=ClaimedSS)
-    if spec["canwork"] == "canwork":
+    if spec.canwork == "canwork":
         actions["labor_supply"] = DiscreteGrid(category_class=LaborSupply)
-    if spec["his"] == "nongroup" and spec["mc"] == "nomc":
+    if spec.his == "nongroup" and spec.mc == "nomc":
         actions["buy_private"] = DiscreteGrid(category_class=BuyPrivate)
     actions["consumption_dollars"] = grids.consumption_dollars
-    return actions
+    return frozendict(actions)
 
 
 def build_regime_probs(target: IntND, survival: FloatND) -> FloatND:
@@ -779,8 +769,8 @@ def prob_di_medicare_next(
 def build_granular_regime_transition(
     *,
     transition_func: Callable[..., FloatND],
-    target_ids: Iterable[int],
-) -> dict[RegimeName, StochasticTransition]:
+    target_ids: tuple[int, ...],
+) -> frozendict[RegimeName, StochasticTransition]:
     """Build the regime's per-target probability cells.
 
     Each cell evaluates the regime's probability vector and selects its
@@ -790,21 +780,25 @@ def build_granular_regime_transition(
         int(getattr(RegimeId, name)): name for name in (*REGIME_SPECS, "dead")
     }
     declared = sorted({*(int(i) for i in target_ids), int(RegimeId.dead)})
-    return {
-        id_to_name[target_id]: StochasticTransition(
-            func=_prob_of_target(transition_func=transition_func, target_id=target_id)
-        )
-        for target_id in declared
-    }
+    return frozendict(
+        {
+            id_to_name[target_id]: StochasticTransition(
+                func=_prob_of_target(
+                    transition_func=transition_func, target_id=target_id
+                )
+            )
+            for target_id in declared
+        }
+    )
 
 
-def _prob_of_target(
-    *, transition_func: Callable[..., FloatND], target_id: int
-) -> Callable[..., FloatND]:
+def _prob_of_target[**P](
+    *, transition_func: Callable[P, FloatND], target_id: int
+) -> Callable[P, FloatND]:
     """Select one target's probability from the regime's probability vector."""
 
     @functools.wraps(transition_func)
-    def cell(*args: Any, **kwargs: Any) -> FloatND:
+    def cell(*args: P.args, **kwargs: P.kwargs) -> FloatND:
         return transition_func(*args, **kwargs)[target_id]
 
     return cell
@@ -857,29 +851,31 @@ def build_dead_regime(*, solver: SolverName = "brute_force") -> Regime:
     )
 
 
-def select_ss_benefit(spec: RegimeSpec) -> Callable[..., Any]:
+def select_ss_benefit(spec: RegimeSpec) -> Callable[..., FloatND]:
     """Select the appropriate SS benefit function for a regime."""
-    ss = spec["ss"]
+    ss = spec.ss
 
     if ss == "forced":
         return social_security.benefit_forced
-    if ss == "choose" and spec["mc"] == "oamc":
+    if ss == "choose" and spec.mc == "oamc":
         return social_security.benefit_choose_post65
     if ss == "choose":
         return social_security.benefit_choose_pre65
     return social_security.benefit_inelig_pre65
 
 
-def _select_leisure(spec: RegimeSpec) -> Callable[..., Any]:
+def _select_leisure(spec: RegimeSpec) -> Callable[..., FloatND]:
     """Select the leisure function for a non-dead regime."""
-    if spec["canwork"] == "forcedout":
+    if spec.canwork == "forcedout":
         return preferences.leisure_forcedout
-    if spec["his"] == "tied":
+    if spec.his == "tied":
         return preferences.leisure_canwork_tied
     return preferences.leisure_canwork_retiree_or_nongroup
 
 
-def build_model_functions(*, solver: SolverName = "brute_force") -> dict:
+def build_model_functions(
+    *, solver: SolverName = "brute_force"
+) -> frozendict[FunctionName, FunctionEntry]:
     """Build the model-level functions broadcast into every regime.
 
     Contains exactly the functions that are identical across all 18 living
@@ -892,7 +888,7 @@ def build_model_functions(*, solver: SolverName = "brute_force") -> dict:
     bequest DAG does not read (see `build_dead_regime`). Under DC-EGM the
     solver-contract functions join the broadcast set.
     """
-    functions: dict = {}
+    functions: dict[FunctionName, FunctionEntry] = {}
     if solver == "dcegm":
         # DC-EGM solves every living regime, so the solver-contract functions are
         # broadcast model-wide. NBEGM solves only the M1 regime, which carries
@@ -931,23 +927,25 @@ def build_model_functions(*, solver: SolverName = "brute_force") -> dict:
         functions["transfers"] = assets_and_income.transfers
     functions["consumption_equiv"] = preferences.consumption_equiv
 
-    return functions
+    return frozendict(functions)
 
 
-def build_dcegm_functions() -> dict:
+def build_dcegm_functions() -> frozendict[FunctionName, FunctionEntry]:
     """Build the regime functions the DC-EGM contract requires.
 
     Invariant across all living regimes, so they join the model-level
     broadcast; `dead` masks them like the other broadcast functions.
     """
-    return {
-        "resources": assets_and_income.resources,
-        "savings": assets_and_income.savings,
-        "inverse_marginal_utility": preferences.inverse_marginal_utility,
-    }
+    return frozendict(
+        {
+            "resources": assets_and_income.resources,
+            "savings": assets_and_income.savings,
+            "inverse_marginal_utility": preferences.inverse_marginal_utility,
+        }
+    )
 
 
-def build_nbegm_functions() -> dict:
+def build_nbegm_functions() -> frozendict[FunctionName, FunctionEntry]:
     """Build the regime functions the NBEGM solver-contract requires.
 
     NBEGM inverts the Euler equation internally (CRRA from the utility
@@ -955,13 +953,17 @@ def build_nbegm_functions() -> dict:
     (`resources`) and the post-decision savings node — not
     `inverse_marginal_utility`.
     """
-    return {
-        "resources": assets_and_income.resources,
-        "savings": assets_and_income.savings,
-    }
+    return frozendict(
+        {
+            "resources": assets_and_income.resources,
+            "savings": assets_and_income.savings,
+        }
+    )
 
 
-def build_model_constraints(*, solver: SolverName) -> dict:
+def build_model_constraints(
+    *, solver: SolverName
+) -> frozendict[FunctionName, ConstraintEntry]:
     """Build the model-level constraints broadcast into every regime.
 
     `dead` masks every constraint because it has no consumption action.
@@ -977,17 +979,17 @@ def build_model_constraints(*, solver: SolverName) -> dict:
         if solver == "brute_force"
         else post_decision_lower_bound(margin=ACA_LIQUID_MARGIN, lower=0.0)
     )
-    constraints = {
+    constraints: dict[FunctionName, ConstraintEntry] = {
         "borrowing_constraint": borrowing_constraint,
     }
     if solver == "brute_force":
         constraints["consumption_floor_constraint"] = (
             assets_and_income.consumption_above_floor
         )
-    return constraints
+    return frozendict(constraints)
 
 
-def build_model_states(grids: Grids) -> dict:
+def build_model_states(grids: Grids) -> frozendict[StateName, StateEntry]:
     """Build the model-level states broadcast into every regime.
 
     These are the states every living regime carries with an identical grid.
@@ -995,23 +997,25 @@ def build_model_states(grids: Grids) -> dict:
     `assets` and `pref_type` (the bequest DAG). Placement is configured
     separately through the model execution policy.
     """
-    return {
-        "assets": grids.assets,
-        "aime": grids.aime,
-        "pension_wealth": Phased(
-            solve=pensions.wealth,
-            simulate=grids.pension_wealth,
-        ),
-        "lagged_hcc_persistent": grids.hcc_persistent,
-        "lagged_hcc_transitory": grids.hcc_transitory,
-        "spousal_income": DiscreteGrid(
-            category_class=SpousalIncome,
-        ),
-        "pref_type": grids.pref_type,
-    }
+    return frozendict(
+        {
+            "assets": grids.assets,
+            "aime": grids.aime,
+            "pension_wealth": Phased(
+                solve=pensions.wealth,
+                simulate=grids.pension_wealth,
+            ),
+            "lagged_hcc_persistent": grids.hcc_persistent,
+            "lagged_hcc_transitory": grids.hcc_transitory,
+            "spousal_income": DiscreteGrid(
+                category_class=SpousalIncome,
+            ),
+            "pref_type": grids.pref_type,
+        }
+    )
 
 
-def build_model_state_transitions() -> dict:
+def build_model_state_transitions() -> frozendict[StateName, StateTransitionEntry]:
     """Build the model-level laws of motion for the broadcast states.
 
     Only the laws that are identical across all living regimes live here;
@@ -1019,16 +1023,22 @@ def build_model_state_transitions() -> dict:
     `build_state_transitions`. The hcc shocks are stochastic processes with
     intrinsic transitions.
     """
-    return {
-        "pref_type": fixed_transition("pref_type"),
-        "spousal_income": StochasticTransition(func=labor_market.next_spousal_income),
-        # Carried state: evolved only in simulate (in solve, `pension_wealth`
-        # is re-imputed from AIME each period and has no transition).
-        "pension_wealth": pensions.wealth_next_before_adjustment,
-    }
+    return frozendict(
+        {
+            "pref_type": fixed_transition("pref_type"),
+            "spousal_income": StochasticTransition(
+                func=labor_market.next_spousal_income
+            ),
+            # Carried state: evolved only in simulate (in solve, `pension_wealth`
+            # is re-imputed from AIME each period and has no transition).
+            "pension_wealth": pensions.wealth_next_before_adjustment,
+        }
+    )
 
 
-def build_common_functions(spec: RegimeSpec, *, subtract_bill: bool = False) -> dict:
+def build_common_functions(
+    spec: RegimeSpec, *, subtract_bill: bool = False
+) -> frozendict[FunctionName, FunctionEntry]:
     """Build the regime-level functions dict for a non-dead regime.
 
     Contains the spec-dependent selections and the overlay-swapped names;
@@ -1036,13 +1046,13 @@ def build_common_functions(spec: RegimeSpec, *, subtract_bill: bool = False) -> 
     level (`build_model_functions`). Per-HIS modules add utility, ss_benefit,
     his, gets_medicare, hic_premium, and pension entries.
     """
-    can_work = spec["canwork"] == "canwork"
+    can_work = spec.canwork == "canwork"
 
-    functions: dict = {}
+    functions: dict[FunctionName, FunctionEntry] = {}
     functions["good_health"] = (
-        health.is_good_health_2 if spec["mc"] == "oamc" else health.is_good_health_3
+        health.is_good_health_2 if spec.mc == "oamc" else health.is_good_health_3
     )
-    has_buy_private = spec["his"] == "nongroup" and spec["mc"] == "nomc"
+    has_buy_private = spec.his == "nongroup" and spec.mc == "nomc"
     functions["primary_oop"] = (
         health_insurance.primary_oop
         if has_buy_private
@@ -1065,7 +1075,7 @@ def build_common_functions(spec: RegimeSpec, *, subtract_bill: bool = False) -> 
     functions["leisure"] = _select_leisure(spec)
     functions["utility"] = preferences.u_alive
 
-    if spec["mc"] != "oamc":  # pre-65: SSDI needs dropout-adjusted PIA
+    if spec.mc != "oamc":  # pre-65: SSDI needs dropout-adjusted PIA
         functions["ssdi_pia"] = social_security.ssdi_pia
 
     # SSI categorical track: `crossed_oamc_threshold` is a per-regime constant
@@ -1074,7 +1084,7 @@ def build_common_functions(spec: RegimeSpec, *, subtract_bill: bool = False) -> 
     # it (pre-65 `nomc`/`dimc`) and is constant False post-65 (`oamc`).
     functions["is_disabled"] = (
         health_insurance.is_disabled_never
-        if spec["mc"] == "oamc"
+        if spec.mc == "oamc"
         else health_insurance.is_disabled_from_health
     )
     # Swapped per policy variant by the ACA overlay, hence regime-level
@@ -1091,12 +1101,12 @@ def build_common_functions(spec: RegimeSpec, *, subtract_bill: bool = False) -> 
     functions["cash_on_hand"] = assets_and_income.cash_on_hand
 
     # Earnings test credit-back (only choose+canwork: has claim_ss + claimed_ss)
-    if spec["ss"] == "choose" and can_work:
+    if spec.ss == "choose" and can_work:
         functions["benefit_withheld_fraction"] = (
             social_security.benefit_withheld_fraction
         )
 
-    return functions
+    return frozendict(functions)
 
 
 def _zero_pension_accrual() -> FloatND:
@@ -1119,7 +1129,9 @@ def _zero_pension_assets_adjustment() -> FloatND:
     return jnp.asarray(0.0)
 
 
-def build_pension_functions(spec: RegimeSpec) -> dict:
+def build_pension_functions(
+    spec: RegimeSpec,
+) -> frozendict[FunctionName, FunctionEntry]:
     """Build the pension DAG functions shared by every living regime.
 
     `pension_wealth` itself is a carried state declared in `build_states`
@@ -1143,9 +1155,9 @@ def build_pension_functions(spec: RegimeSpec) -> dict:
       imputed pension benefits keep their adjusted total
       (`pensions.total_to_pia`); in simulate the claim-adjusted PIA itself.
     """
-    can_work = spec["canwork"] == "canwork"
+    can_work = spec.canwork == "canwork"
 
-    functions: dict = {}
+    functions: dict[FunctionName, FunctionEntry] = {}
     functions["full_benefit"] = pensions.full_benefit
     functions["pension_benefit"] = pensions.benefit
     functions["pension_accrual"] = (
@@ -1161,14 +1173,14 @@ def build_pension_functions(spec: RegimeSpec) -> dict:
     )
     functions["pia_unadjusted_next_period"] = (
         social_security.pia_unadjusted_next_period_forced
-        if spec["ss"] == "forced"
+        if spec.ss == "forced"
         else social_security.pia_unadjusted_next_period
     )
     functions["full_benefit_next_period"] = pensions.full_benefit_next_period
     functions["imputed_pension_wealth_next_period"] = (
         pensions.imputed_pension_wealth_next_period
     )
-    if spec["ss"] == "choose":
+    if spec.ss == "choose":
         functions["pia_adjusted_next_period"] = social_security.pia_adjusted_next_period
         functions["carried_pia"] = Phased(
             solve=pensions.total_to_pia,
@@ -1178,7 +1190,7 @@ def build_pension_functions(spec: RegimeSpec) -> dict:
         solve=pensions.assets_adjustment,
         simulate=_zero_pension_assets_adjustment,
     )
-    return functions
+    return frozendict(functions)
 
 
 def precompute_target_regimes(spec: RegimeSpec) -> frozendict[str, int]:
@@ -1192,31 +1204,31 @@ def precompute_target_regimes(spec: RegimeSpec) -> frozendict[str, int]:
     def _resolve(his_val: str, mc_val: str, ss_val: str, canwork_val: str) -> int:
         for name, s in REGIME_SPECS.items():
             if (
-                s["his"] == his_val
-                and s["mc"] == mc_val
-                and s["ss"] == ss_val
-                and s["canwork"] == canwork_val
+                s.his == his_val
+                and s.mc == mc_val
+                and s.ss == ss_val
+                and s.canwork == canwork_val
             ):
                 return int(getattr(RegimeId, name))
         return int(RegimeId.dead)
 
-    ng_his = "nongroup" if spec["his"] == "tied" else spec["his"]
+    ng_his = "nongroup" if spec.his == "tied" else spec.his
 
     return frozendict(
         {
             "forcedout": _resolve(ng_his, "oamc", "forced", "forcedout"),
             "forcedout_ng": _resolve("nongroup", "oamc", "forced", "forcedout"),
-            "forced_forced": _resolve(spec["his"], "oamc", "forced", "canwork"),
+            "forced_forced": _resolve(spec.his, "oamc", "forced", "canwork"),
             "forced_forced_ng": _resolve("nongroup", "oamc", "forced", "canwork"),
-            "forced_choose": _resolve(spec["his"], "oamc", "choose", "canwork"),
+            "forced_choose": _resolve(spec.his, "oamc", "choose", "canwork"),
             "forced_choose_ng": _resolve("nongroup", "oamc", "choose", "canwork"),
-            "dimc_choose": _resolve(spec["his"], "dimc", "choose", "canwork"),
+            "dimc_choose": _resolve(spec.his, "dimc", "choose", "canwork"),
             "dimc_choose_ng": _resolve("nongroup", "dimc", "choose", "canwork"),
-            "nomc_choose": _resolve(spec["his"], "nomc", "choose", "canwork"),
+            "nomc_choose": _resolve(spec.his, "nomc", "choose", "canwork"),
             "nomc_choose_ng": _resolve("nongroup", "nomc", "choose", "canwork"),
-            "dimc_inelig": _resolve(spec["his"], "dimc", "inelig", "canwork"),
+            "dimc_inelig": _resolve(spec.his, "dimc", "inelig", "canwork"),
             "dimc_inelig_ng": _resolve("nongroup", "dimc", "inelig", "canwork"),
-            "nomc_inelig": _resolve(spec["his"], "nomc", "inelig", "canwork"),
+            "nomc_inelig": _resolve(spec.his, "nomc", "inelig", "canwork"),
             "nomc_inelig_ng": _resolve("nongroup", "nomc", "inelig", "canwork"),
         }
     )
@@ -1233,18 +1245,18 @@ _TARGET_KEYS = (
 )
 
 
-def make_targets(name: str) -> tuple[dict[str, int], dict[str, int]]:
+def make_targets(name: str) -> tuple[frozendict[str, int], frozendict[str, int]]:
     """Build own and nongroup target subsets for a regime name."""
     target_regimes = precompute_target_regimes(REGIME_SPECS[name])
-    own = {k: target_regimes[k] for k in _TARGET_KEYS}
-    ng = {k: target_regimes[k + "_ng"] for k in _TARGET_KEYS}
+    own = frozendict({k: target_regimes[k] for k in _TARGET_KEYS})
+    ng = frozendict({k: target_regimes[k + "_ng"] for k in _TARGET_KEYS})
     return own, ng
 
 
 def select_target_for_age(
     next_age: int | IntND | FloatND,
     mc_next: bool | BoolND,
-    tgts: dict[str, int],
+    tgts: frozendict[str, int],
     *,
     final_age: int = config.end_age,
 ) -> IntND:
@@ -1262,7 +1274,7 @@ def select_target_for_age(
 
 def build_state_transitions(
     spec: RegimeSpec, *, solver: SolverName = "brute_force", subtract_bill: bool = False
-) -> dict:
+) -> frozendict[StateName, StateTransitionEntry]:
     """Build the regime-level state transitions dict for a non-dead regime.
 
     Contains only the spec-dependent laws; uniform laws for the broadcast
@@ -1271,7 +1283,7 @@ def build_state_transitions(
     so the laws stay here. Under DC-EGM the assets laws take their
     post-decision (savings) form.
     """
-    transitions: dict = {}
+    transitions: dict[StateName, StateTransitionEntry] = {}
     transitions["assets"] = _build_per_target_regime_assets(
         spec, solver=solver, subtract_bill=subtract_bill
     )
@@ -1283,7 +1295,7 @@ def build_state_transitions(
     if lagged_labor_supply_transition:
         transitions["lagged_labor_supply"] = lagged_labor_supply_transition
     transitions["aime"] = _select_aime_law(spec)
-    return transitions
+    return frozendict(transitions)
 
 
 def _select_aime_law(spec: RegimeSpec) -> Callable[..., FloatND]:
@@ -1300,8 +1312,8 @@ def _select_aime_law(spec: RegimeSpec) -> Callable[..., FloatND]:
     - pre-65 (`nomc`/`dimc`), `choose` → `next_aime_disabled` (claim-adjusted)
     - pre-65 (`nomc`/`dimc`), `inelig` → `next_aime_disabled_plain`
     """
-    is_choose = spec["ss"] == "choose"
-    if spec["mc"] == "oamc":
+    is_choose = spec.ss == "choose"
+    if spec.mc == "oamc":
         return (
             social_security.next_aime if is_choose else social_security.next_aime_forced
         )
@@ -1330,7 +1342,7 @@ _BILL_CONDITIONERS: frozendict[str, tuple[int | bool, ...]] = frozendict(
 
 def _build_per_target_regime_assets(
     spec: RegimeSpec, *, solver: SolverName = "brute_force", subtract_bill: bool = False
-) -> dict[RegimeName, Callable[..., FloatND]]:
+) -> frozendict[RegimeName, Callable[..., FloatND]]:
     """Build per-target assets transitions.
 
     The `dead` target uses `next_assets_when_dead` (no
@@ -1382,12 +1394,12 @@ def _build_per_target_regime_assets(
         result[target_name] = living_law
 
     result["dead"] = dead_law
-    return result
+    return frozendict(result)
 
 
 def _build_per_target_regime_health(
     spec: RegimeSpec,
-) -> dict[RegimeName, StochasticTransition]:
+) -> frozendict[RegimeName, StochasticTransition]:
     """Build per-target health transitions.
 
     Pre-65 regimes use HealthWithDisability (3-state), post-65 use Health (2-state).
@@ -1411,8 +1423,8 @@ def _build_per_target_regime_health(
         target_name = id_to_name.get(target_id)
         if target_name is None:
             continue
-        target_mc = REGIME_SPECS[target_name]["mc"]
-        if spec["mc"] == "oamc":
+        target_mc = REGIME_SPECS[target_name].mc
+        if spec.mc == "oamc":
             result[target_name] = StochasticTransition(func=health.next_health)
         elif target_mc == "oamc":
             result[target_name] = StochasticTransition(func=health.next_health_cross)
@@ -1425,20 +1437,20 @@ def _build_per_target_regime_health(
                 func=health.next_health_into_nomc
             )
 
-    return result
+    return frozendict(result)
 
 
 def _build_per_target_regime_claimed_ss(
     spec: RegimeSpec,
-) -> dict[RegimeName, Callable[..., BoolND]]:
+) -> frozendict[RegimeName, Callable[..., BoolND]]:
     """Build per-target claimed_ss transitions.
 
     - `choose` regimes (source has `claimed_ss`): absorbing transition.
     - `inelig` regimes (source lacks `claimed_ss`): enter with `ClaimedSS.no`.
     - `forced`/`forcedout` regimes: no targets have `claimed_ss` → empty.
     """
-    if spec["ss"] in ("forced", "forcedout"):
-        return {}
+    if spec.ss in ("forced", "forcedout"):
+        return frozendict()
 
     target_regimes = precompute_target_regimes(spec)
     id_to_name = {int(getattr(RegimeId, name)): name for name in REGIME_SPECS}
@@ -1454,20 +1466,20 @@ def _build_per_target_regime_claimed_ss(
         if target_name is None:
             continue
         target_spec = REGIME_SPECS[target_name]
-        if target_spec["ss"] != "choose":
+        if target_spec.ss != "choose":
             continue
 
-        if spec["ss"] == "choose":
+        if spec.ss == "choose":
             result[target_name] = social_security.next_claimed_ss
-        elif spec["ss"] == "inelig":
+        elif spec.ss == "inelig":
             result[target_name] = social_security.enter_claimed_ss
 
-    return result
+    return frozendict(result)
 
 
 def _build_per_target_regime_lagged_labor_supply(
     spec: RegimeSpec,
-) -> dict[RegimeName, Callable[..., BoolND]]:
+) -> frozendict[RegimeName, Callable[..., BoolND]]:
     """Build per-target lagged_labor_supply transitions.
 
     `lagged_labor_supply` exists in canwork non-tied regimes. Tied regimes
@@ -1478,8 +1490,8 @@ def _build_per_target_regime_lagged_labor_supply(
     Forcedout regimes have no `labor_supply` and their targets don't have
     `lagged_labor_supply`.
     """
-    if spec["canwork"] != "canwork":
-        return {}
+    if spec.canwork != "canwork":
+        return frozendict()
 
     target_regimes = precompute_target_regimes(spec)
     id_to_name = {int(getattr(RegimeId, name)): name for name in REGIME_SPECS}
@@ -1496,9 +1508,9 @@ def _build_per_target_regime_lagged_labor_supply(
             continue
         target_spec = REGIME_SPECS[target_name]
         target_has_lagged = (
-            target_spec["canwork"] == "canwork" and target_spec["his"] != "tied"
+            target_spec.canwork == "canwork" and target_spec.his != "tied"
         )
         if target_has_lagged:
             result[target_name] = labor_market.next_lagged_supply
 
-    return result
+    return frozendict(result)

@@ -37,7 +37,7 @@ _FIXED_PARAMS, _WAGE_PARAMS, _ = get_benchmark_params(model=None)
 _EGM_GRID_CONFIG = dataclasses.replace(BENCHMARK_GRID_CONFIG, subtract_hcc_bill=False)
 
 
-def _build_regimes(solver: SolverName) -> dict[str, Regime]:
+def _build_regimes(solver: SolverName) -> frozendict[str, Regime]:
     return build_all_regimes(
         grid_config=_EGM_GRID_CONFIG,
         pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],

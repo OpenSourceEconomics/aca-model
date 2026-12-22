@@ -62,13 +62,16 @@ in `_retiree.py`, `_tied.py`, `_nongroup.py`. Each builder:
 1. Adds HIS-specific functions (utility, premiums, pensions, regime transitions)
 1. Returns a `Regime` object
 
-### ACA Policy Overlay
+### ACA Policies
 
-ACA variants don't create new regimes — they swap functions on baseline regimes via
-`dataclasses.replace()` in `aca/regimes/_overrides.py`:
+An ACA variant has the baseline's regimes with other functions, which
+`build_aca_functions` in `aca/regimes/_functions.py` puts together:
 
-- Baseline uses stub functions (mandate_penalty → 0.0, subsidies → 0.0, etc.)
-- ACA replaces stubs with real policy functions from `aca/policies.py`
+- Every baseline function an ACA regime keeps is named there. A new regime-level
+  baseline function has to be added to that list, or replaced for the ACA;
+  `tests/test_aca_functions.py` fails for a name that is neither.
+- The policy's own functions come from `aca/health_insurance.py` and
+  `environment/taxes.py`
 - `PolicyVariant` enum controls which policies are active (full ACA, no mandate,
   Medicaid only)
 - Every variant with the reformed non-group market (all but Medicaid-only) swaps the

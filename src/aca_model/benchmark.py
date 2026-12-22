@@ -45,6 +45,7 @@ from aca_model.consumption_dollars_grid import (
     inject_consumption_dollars_points,
     inject_consumption_floor_schedule,
 )
+from aca_model.typing import ParamsTree, WageParams
 
 _PARAMS_FILE = (
     Path(__file__).resolve().parent / "_benchmark_data" / "benchmark_params.pkl"
@@ -64,7 +65,7 @@ def create_benchmark_model(
     final_age: int = MODEL_CONFIG.end_age,
     lottery_contraction: bool = False,
     factored_grid_search: bool = False,
-    **model_options: Any,
+    **model_options: Any,  # noqa: PAN002 - every `lcm.Model` argument has its own type
 ) -> Model:
     """Create the aca baseline with `BENCHMARK_GRID_CONFIG` and frozen fixed_params.
 
@@ -100,11 +101,11 @@ def create_benchmark_model(
 
 def get_benchmark_params(
     *, model: Model | None, final_age: int = MODEL_CONFIG.end_age
-) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+) -> tuple[ParamsTree, WageParams, ParamsTree]:
     """Load the frozen `(fixed_params, wage_params, params)` snapshot.
 
-    `max_consumption_dollars` is popped out of `fixed_params` before
-    return — it's a grid-construction input read by
+    `max_consumption_dollars` is left out of `fixed_params`
+    — it's a grid-construction input read by
     `inject_consumption_dollars_points`, not by any DAG function, so
     leaving it in `fixed_params` would trip pylcm's unknown-keys check.
 
@@ -123,10 +124,16 @@ def get_benchmark_params(
     """
     with _PARAMS_FILE.open("rb") as fh:
         data = cloudpickle.load(fh)
-    fixed_params = data["fixed_params"]
-    wage_params = data["wage_params"]
-    params = data["params"]
-    max_consumption_dollars = float(fixed_params.pop("max_consumption_dollars"))
+    wage_params = frozendict(data["wage_params"])
+    params = frozendict(data["params"])
+    max_consumption_dollars = float(data["fixed_params"]["max_consumption_dollars"])
+    fixed_params = frozendict(
+        {
+            name: value
+            for name, value in data["fixed_params"].items()
+            if name != "max_consumption_dollars"
+        }
+    )
     ages = model_ages(final_age=final_age)
     fixed_params = select_horizon_params(params=fixed_params, ages=ages)
     if model is not None:
@@ -169,7 +176,7 @@ def get_benchmark_initial_conditions(
     n_agents: int,
     seed: int,
     grid_config: GridConfig = BENCHMARK_GRID_CONFIG,
-) -> dict[str, Array]:
+) -> frozendict[str, Array]:
     """Draw random feasible initial conditions across five age-51 regimes.
 
     Every agent gets a random regime from `ENTRY_REGIMES`; continuous
@@ -233,4 +240,4 @@ def get_benchmark_initial_conditions(
     }
     if "lagged_hcc_transitory" not in model.state_names(regime_name=ENTRY_REGIMES[0]):
         initial.pop("lagged_hcc_transitory")
-    return initial
+    return frozendict(initial)

@@ -4,7 +4,7 @@ import inspect
 from collections.abc import Callable, Mapping
 
 import pytest
-from lcm import DiscreteGrid, Model, Phased
+from lcm import DiscreteGrid, Model, Phased, Regime
 
 from aca_model.aca import health_insurance as aca_hi
 from aca_model.aca.health_insurance import PolicyVariant
@@ -28,7 +28,7 @@ from aca_model.environment import pensions
 _FIXED_PARAMS, _WAGE_PARAMS, _ = get_benchmark_params(model=None)
 
 
-def build_aca_regimes(policy: PolicyVariant) -> dict:
+def build_aca_regimes(policy: PolicyVariant) -> frozendict[str, Regime]:
     return _build_aca_regimes(
         policy=policy,
         grid_config=BENCHMARK_GRID_CONFIG,
@@ -80,7 +80,7 @@ def test_regime_id_dead_is_last() -> None:
 
 @pytest.mark.parametrize(
     "name",
-    [n for n, s in REGIME_SPECS.items() if s["canwork"] == "forcedout"],
+    [n for n, s in REGIME_SPECS.items() if s.canwork == "forcedout"],
 )
 def test_forcedout_regimes_no_labor_supply(name: str) -> None:
     regime = build_regime(name)
@@ -91,7 +91,7 @@ def test_forcedout_regimes_no_labor_supply(name: str) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    [n for n, s in REGIME_SPECS.items() if s["canwork"] == "canwork"],
+    [n for n, s in REGIME_SPECS.items() if s.canwork == "canwork"],
 )
 def test_choose_regimes_have_labor_supply(name: str) -> None:
     regime = build_regime(name)
@@ -101,7 +101,7 @@ def test_choose_regimes_have_labor_supply(name: str) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    [n for n, s in REGIME_SPECS.items() if s["his"] == "tied"],
+    [n for n, s in REGIME_SPECS.items() if s.his == "tied"],
 )
 def test_tied_regimes_have_no_lagged_labor_supply(name: str) -> None:
     regime = build_regime(name)
@@ -110,7 +110,7 @@ def test_tied_regimes_have_no_lagged_labor_supply(name: str) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    [n for n, s in REGIME_SPECS.items() if s["ss"] == "choose"],
+    [n for n, s in REGIME_SPECS.items() if s.ss == "choose"],
 )
 def test_ss_choose_regimes_have_claim_ss(name: str) -> None:
     regime = build_regime(name)
@@ -120,11 +120,7 @@ def test_ss_choose_regimes_have_claim_ss(name: str) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    [
-        n
-        for n, s in REGIME_SPECS.items()
-        if s["his"] == "nongroup" and s["mc"] == "nomc"
-    ],
+    [n for n, s in REGIME_SPECS.items() if s.his == "nongroup" and s.mc == "nomc"],
 )
 def test_nongroup_inelig_have_buy_private(name: str) -> None:
     regime = build_regime(name)
@@ -133,11 +129,7 @@ def test_nongroup_inelig_have_buy_private(name: str) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    [
-        n
-        for n, s in REGIME_SPECS.items()
-        if s["his"] == "nongroup" and s["mc"] != "nomc"
-    ],
+    [n for n, s in REGIME_SPECS.items() if s.his == "nongroup" and s.mc != "nomc"],
 )
 def test_nongroup_with_mc_no_buy_private(name: str) -> None:
     regime = build_regime(name)
@@ -162,7 +154,7 @@ def test_all_non_terminal_regimes_have_core_states() -> None:
 
 def test_pre65_regimes_use_health_with_disability() -> None:
     for name, spec in REGIME_SPECS.items():
-        if spec["mc"] in ("nomc", "dimc"):
+        if spec.mc in ("nomc", "dimc"):
             regime = build_regime(name)
             grid = regime.states["health"]
             assert len(grid.categories) == 3, f"{name} should use HealthWithDisability"
@@ -170,7 +162,7 @@ def test_pre65_regimes_use_health_with_disability() -> None:
 
 def test_post65_regimes_use_health() -> None:
     for name, spec in REGIME_SPECS.items():
-        if spec["mc"] == "oamc":
+        if spec.mc == "oamc":
             regime = build_regime(name)
             grid = regime.states["health"]
             assert len(grid.categories) == 2, f"{name} should use Health"
@@ -187,7 +179,7 @@ def test_all_regimes_have_aime() -> None:
 
 @pytest.mark.parametrize(
     "name",
-    [n for n, s in REGIME_SPECS.items() if s["ss"] in ("inelig", "forced")],
+    [n for n, s in REGIME_SPECS.items() if s.ss in ("inelig", "forced")],
 )
 def test_inelig_and_forced_regimes_aime_law_takes_no_claim_inputs(name: str) -> None:
     """Regimes that cannot choose when to claim use a claim-free AIME law.
@@ -206,7 +198,7 @@ def test_inelig_and_forced_regimes_aime_law_takes_no_claim_inputs(name: str) -> 
 
 @pytest.mark.parametrize(
     "name",
-    [n for n, s in REGIME_SPECS.items() if s["ss"] == "choose"],
+    [n for n, s in REGIME_SPECS.items() if s.ss == "choose"],
 )
 def test_choose_regimes_aime_law_takes_claim_inputs(name: str) -> None:
     """`ss=choose` regimes bake the claim-age adjustment into the carried PIA.

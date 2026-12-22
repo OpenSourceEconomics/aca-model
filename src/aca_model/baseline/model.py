@@ -10,7 +10,6 @@ Usage:
     model = create_model(spec=spec, fixed_params=...)
 """
 
-from collections.abc import Mapping
 from typing import Any
 
 from jax.typing import ArrayLike
@@ -32,6 +31,7 @@ from aca_model.baseline.regimes import (
 )
 from aca_model.baseline.regimes._common import build_model_edges
 from aca_model.config import MODEL_CONFIG, GridConfig, model_ages
+from aca_model.typing import ModelSpec, WageParams
 
 
 def build_model_spec(
@@ -39,14 +39,14 @@ def build_model_spec(
     policy: PolicyVariant | None = None,
     grid_config: GridConfig,
     pia_aime_grid: ArrayLike,
-    wage_params: Mapping[str, Any],
+    wage_params: WageParams,
     pref_type_grid: DiscreteGrid,
     solver: SolverName = "brute_force",
     consumption_dollars_points: tuple[float, ...] | None = None,
     final_age: int = MODEL_CONFIG.end_age,
     lottery_contraction: bool = False,
     factored_grid_search: bool = False,
-) -> dict[str, Any]:
+) -> ModelSpec:
     """Return the domain keyword arguments of `lcm.Model` for the retirement model.
 
     The spec holds `regimes`, `ages`, `regime_id_class`, `description`,
@@ -101,7 +101,7 @@ def build_model_spec(
         solver=solver, consumption_dollars_points=consumption_dollars_points
     )
     ages = model_ages(final_age=final_age)
-    regimes = (
+    regimes = dict(
         build_all_regimes(
             grid_config=grid_config,
             pia_aime_grid=pia_aime_grid,
@@ -163,25 +163,30 @@ def build_model_spec(
         ages=ages,
         solver=solver,
     )
-    return {
-        "regimes": regimes,
-        "ages": AgeGrid(exact_values=ages),
-        "regime_id_class": RegimeId,
-        "description": (
-            "Baseline structural retirement model (pre-ACA)"
-            if policy is None
-            else f"Structural retirement model ({policy.name})"
-        ),
-        "derived_categoricals": build_derived_categoricals(
-            pref_type_grid=pref_type_grid
-        ),
-        "initial_nodes": build_entry_initial_nodes(ages=ages),
-        **model_slots,
-    }
+    return frozendict(
+        {
+            "regimes": frozendict(regimes),
+            "ages": AgeGrid(exact_values=ages),
+            "regime_id_class": RegimeId,
+            "description": (
+                "Baseline structural retirement model (pre-ACA)"
+                if policy is None
+                else f"Structural retirement model ({policy.name})"
+            ),
+            "derived_categoricals": build_derived_categoricals(
+                pref_type_grid=pref_type_grid
+            ),
+            "initial_nodes": build_entry_initial_nodes(ages=ages),
+            **model_slots,
+        }
+    )
 
 
 def create_model(
-    *, spec: Mapping[str, Any], fixed_params: UserParams, **model_options: Any
+    *,
+    spec: ModelSpec,
+    fixed_params: UserParams,
+    **model_options: Any,  # noqa: PAN002 - every `lcm.Model` argument has its own type
 ) -> Model:
     """Build the pylcm Model from `spec`, `fixed_params` and generic options.
 
@@ -203,19 +208,21 @@ def create_model(
 
 def build_derived_categoricals(
     *, pref_type_grid: DiscreteGrid
-) -> dict[str, DiscreteGrid]:
+) -> frozendict[str, DiscreteGrid]:
     """Return the labels of params index levels that are not grids of every regime.
 
     `pd.Series` params are indexed by `target_his`, `his`, `good_health`,
     `is_married` and `pref_type`.
     """
-    return {
-        "good_health": DiscreteGrid(category_class=GoodHealth),
-        "is_married": DiscreteGrid(category_class=IsMarried),
-        "his": DiscreteGrid(category_class=HealthInsuranceState),
-        "target_his": DiscreteGrid(category_class=HealthInsuranceState),
-        "pref_type": pref_type_grid,
-    }
+    return frozendict(
+        {
+            "good_health": DiscreteGrid(category_class=GoodHealth),
+            "is_married": DiscreteGrid(category_class=IsMarried),
+            "his": DiscreteGrid(category_class=HealthInsuranceState),
+            "target_his": DiscreteGrid(category_class=HealthInsuranceState),
+            "pref_type": pref_type_grid,
+        }
+    )
 
 
 def _fail_if_dcegm_without_consumption_points(

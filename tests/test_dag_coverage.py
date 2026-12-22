@@ -129,7 +129,9 @@ def test_select_admissible_starts_drops_starts_at_61_and_above(model):
         },
         index=pd.Index([1, 2, 3], name="id"),
     )
-    kept = select_admissible_starts(model=model, initial_conditions=ic)
+    kept = select_admissible_starts(
+        initial_nodes=model.graph.initial_nodes, initial_conditions=ic
+    )
     assert list(kept.index) == [1]
 
 

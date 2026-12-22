@@ -7,7 +7,7 @@ transitions; the engine derives the solved domain from these roots, **184** node
 `(51, "dead")` is not solved. Starts at age ≥ 61 or in `dead` are rejected at
 admission.
 
-`simulate_with_dense_index` drops initial-condition rows older than the last
+`create_dense_starts` drops initial-condition rows older than the last
 admissible start age and raises on any kept row outside `model.initial_nodes`.
 
 `age_stages` and the host-side clock supply both numerical next-age routing and

@@ -210,9 +210,9 @@ def test_nongroup_regimes_constrain_private_cover_to_paid_premiums(
 ) -> None:
     """Regimes offering private cover require its premium to be paid in full."""
     constraints = _nongroup.build_constraints(REGIME_SPECS[regime])
-    assert {name: func.__name__ for name, func in constraints.items()} == {
-        name: name for name in expected
-    }
+    assert {
+        name: getattr(func, "__name__", None) for name, func in constraints.items()
+    } == {name: name for name in expected}
 
 
 @pytest.mark.parametrize(

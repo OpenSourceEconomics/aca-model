@@ -10,12 +10,10 @@ Each HIS type (retiree, tied, nongroup) has its own transition logic in a
 dedicated submodule. Shared definitions and builders live in _common.
 """
 
-from collections.abc import Mapping
-from typing import Any
-
 from jax.typing import ArrayLike
 from lcm import DiscreteGrid, Regime, Transition
 from lcm.solvers import DCEGM, NBEGM
+from lcm.typing import RegimeName
 
 from aca_model.baseline.regimes import _nongroup as nongroup
 from aca_model.baseline.regimes import _retiree as retiree
@@ -40,6 +38,7 @@ from aca_model.baseline.regimes._common import (
 from aca_model.baseline.regimes._dcegm import build_dcegm_solver
 from aca_model.baseline.regimes._nbegm import build_nbegm_solver
 from aca_model.config import GridConfig
+from aca_model.typing import ModelSpec, WageParams
 
 __all__ = [
     "ENTRY_REGIMES",
@@ -57,17 +56,21 @@ __all__ = [
     "tied",
 ]
 
-_HIS_BUILDERS = {
-    "retiree": retiree.build_regime,
-    "tied": tied.build_regime,
-    "nongroup": nongroup.build_regime,
-}
+_HIS_BUILDERS = frozendict(
+    {
+        "retiree": retiree.build_regime,
+        "tied": tied.build_regime,
+        "nongroup": nongroup.build_regime,
+    }
+)
 
-_HIS_LAWS = {
-    "retiree": retiree.build_law,
-    "tied": tied.build_law,
-    "nongroup": nongroup.build_law,
-}
+_HIS_LAWS = frozendict(
+    {
+        "retiree": retiree.build_law,
+        "tied": tied.build_law,
+        "nongroup": nongroup.build_law,
+    }
+)
 
 
 def build_regime(
@@ -84,9 +87,9 @@ def build_regime(
         )
 
     spec = REGIME_SPECS[name]
-    builder = _HIS_BUILDERS.get(spec["his"])
+    builder = _HIS_BUILDERS.get(spec.his)
     if builder is None:
-        msg = f"Unknown HIS type: {spec['his']}"
+        msg = f"Unknown HIS type: {spec.his}"
         raise ValueError(msg)
     return builder(name, grids, dcegm_solver=dcegm_solver, nbegm_solver=nbegm_solver)
 
@@ -95,11 +98,11 @@ def build_all_regimes(
     *,
     grid_config: GridConfig,
     pia_aime_grid: ArrayLike,
-    wage_params: Mapping[str, Any],
+    wage_params: WageParams,
     pref_type_grid: DiscreteGrid,
     solver: SolverName = "brute_force",
     consumption_dollars_points: tuple[float, ...] | None = None,
-) -> dict[str, Regime]:
+) -> frozendict[RegimeName, Regime]:
     """Build all 19 baseline regimes (18 non-terminal + dead).
 
     `pia_aime_grid` holds the PIA bends for the AIME piecewise grid;
@@ -129,18 +132,18 @@ def build_all_regimes(
             nbegm_solver=nbegm_solver,
         )
     regimes["dead"] = build_dead_regime(solver=solver)
-    return regimes
+    return frozendict(regimes)
 
 
 def build_model_slots(
     *,
     grid_config: GridConfig,
     pia_aime_grid: ArrayLike,
-    wage_params: Mapping[str, Any],
+    wage_params: WageParams,
     pref_type_grid: DiscreteGrid,
     ages: tuple[int, ...],
     solver: SolverName = "brute_force",
-) -> dict[str, Any]:
+) -> ModelSpec:
     """Build the shared model topology and broadcast regime slots.
 
     Returns keyword arguments for `lcm.Model(...)`: the edges, functions,
@@ -156,22 +159,26 @@ def build_model_slots(
         wage_params=wage_params,
         pref_type_grid=pref_type_grid,
     )
-    return {
-        "edges": build_edges(ages=ages),
-        "functions": build_model_functions(solver=solver),
-        "constraints": build_model_constraints(solver=solver),
-        "states": build_model_states(grids),
-        "state_transitions": build_model_state_transitions(),
-    }
+    return frozendict(
+        {
+            "edges": build_edges(ages=ages),
+            "functions": build_model_functions(solver=solver),
+            "constraints": build_model_constraints(solver=solver),
+            "states": build_model_states(grids),
+            "state_transitions": build_model_state_transitions(),
+        }
+    )
 
 
-def build_edges(*, ages: tuple[int, ...]) -> dict[str, Transition]:
+def build_edges(*, ages: tuple[int, ...]) -> frozendict[RegimeName, Transition]:
     """Declare each living regime's outgoing edges by their law.
 
     The law's age schedule names each destination at the source ages that reach
     it. `dead` has no outgoing edges and is therefore terminal.
     """
-    return {
-        name: Transition(law=_HIS_LAWS[spec["his"]](name, ages=ages))
-        for name, spec in REGIME_SPECS.items()
-    }
+    return frozendict(
+        {
+            name: Transition(law=_HIS_LAWS[spec.his](name, ages=ages))
+            for name, spec in REGIME_SPECS.items()
+        }
+    )

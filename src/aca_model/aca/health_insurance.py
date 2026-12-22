@@ -8,7 +8,7 @@ swapping in the regime DAG.
 
 from collections.abc import Mapping
 from enum import Enum, auto
-from typing import Any, cast
+from typing import cast
 
 import jax.numpy as jnp
 from lcm.params import MappingLeaf
@@ -66,7 +66,7 @@ def mandate_penalty(
     income above exemption threshold; 0 otherwise. Medicaid is
     minimum-essential coverage, so the Medicaid-eligible owe no penalty.
     """
-    sched = cast("Mapping[str, Any]", mandate_schedule.data)
+    sched = cast("Mapping[str, FloatND]", mandate_schedule.data)
     is_uninsured = buy_private == BuyPrivate.no
     exempt = gross_income < sched["exempt_income"][spousal_income]
     raw = jnp.clip(
@@ -93,7 +93,7 @@ def premium_subsidy(
     range, or when Medicaid-eligible (Medicaid is minimum-essential coverage,
     so no exchange subsidy applies).
     """
-    sched = cast("Mapping[str, Any]", premium_credit_schedule.data)
+    sched = cast("Mapping[str, FloatND]", premium_credit_schedule.data)
     kinks = sched["kinks"]  # [n_kinks, 3]
     frac_income = sched["frac_income"]  # [n_kinks]
 
@@ -120,7 +120,7 @@ def cost_sharing(
     scale 1.0 when buy_private==no (no reduction for uninsured) or when
     Medicaid-eligible (Medicaid cost-sharing is handled separately).
     """
-    sched = cast("Mapping[str, Any]", cost_sharing_schedule.data)
+    sched = cast("Mapping[str, FloatND]", cost_sharing_schedule.data)
     kinks = sched["kinks"]  # [n_kinks, 3]
     factors = sched["factors"]  # [n_kinks + 1]
     bracket = jnp.searchsorted(kinks[:, spousal_income], gross_income, side="right")
@@ -143,7 +143,7 @@ def cost_sharing_bracket(
     the last, whose scale is 1.0. The bracket takes finitely many values, so
     the out-of-pocket bill can be averaged per bracket.
     """
-    sched = cast("Mapping[str, Any]", cost_sharing_schedule.data)
+    sched = cast("Mapping[str, FloatND]", cost_sharing_schedule.data)
     kinks = sched["kinks"]  # [n_kinks, 3]
     bracket = jnp.searchsorted(kinks[:, spousal_income], gross_income, side="right")
     is_insured = buy_private == BuyPrivate.yes
@@ -157,7 +157,7 @@ def cost_sharing_scale_of_bracket(
     cost_sharing_schedule: MappingLeaf,
 ) -> FloatND:
     """Return the cost-sharing scale of a bracket from `cost_sharing_bracket`."""
-    sched = cast("Mapping[str, Any]", cost_sharing_schedule.data)
+    sched = cast("Mapping[str, FloatND]", cost_sharing_schedule.data)
     factors = sched["factors"]  # [n_kinks + 1]
     return jnp.append(factors, jnp.ones((), dtype=factors.dtype))[cost_sharing_bracket]
 
@@ -184,7 +184,7 @@ def is_medicaid_eligible(
     Expansion uses full-count MAGI, not the half-counted SSI
     `countable_income`.
     """
-    sched = cast("Mapping[str, Any]", medicaid_schedule.data)
+    sched = cast("Mapping[str, FloatND]", medicaid_schedule.data)
     threshold = sched["income_threshold"]
     expansion = (~crossed_oamc_threshold) & (aca_magi < threshold[spousal_income])
     return is_ssi_eligible | expansion

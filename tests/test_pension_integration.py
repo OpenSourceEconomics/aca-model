@@ -8,6 +8,7 @@ wealth (liquid assets + pension wealth) when HIS changes.
 import jax.numpy as jnp
 import pytest
 from dags import concatenate_functions
+from lcm import Phased
 
 from aca_model.agent import assets_and_income
 from aca_model.baseline.regimes._common import REGIME_SPECS, build_pension_functions
@@ -313,7 +314,9 @@ def test_simulate_pension_adjustment_leaves_next_assets_at_no_adjustment_carry(
     """
     law, kwargs = _ADJUSTED_ASSETS_LAWS[law_key]
     functions = build_pension_functions(REGIME_SPECS["tied_nomc_choose_canwork"])
-    simulate_adjustment = functions["pension_assets_adjustment"].simulate()
+    adjustment = functions["pension_assets_adjustment"]
+    assert isinstance(adjustment, Phased)
+    simulate_adjustment = adjustment.simulate()
 
     combined = concatenate_functions({"next_assets": law}, targets="next_assets")
     next_assets = combined(pension_assets_adjustment=simulate_adjustment, **kwargs)

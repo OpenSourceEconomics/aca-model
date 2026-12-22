@@ -56,3 +56,19 @@ jobs:
         run: pip install -e . pytest pytest-xdist pdbp
       - name: Run pytest
         run: pytest --durations=40 ${{ matrix.shard.args }}
+  run-hooks:
+    name: Refuse imprecise annotations and mutable values
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # `.ai-instructions` carries the hooks.
+          submodules: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+      - name: Run the two hooks
+        run: |-
+          pip install prek
+          prek run precise-annotations --all-files
+          prek run immutability --all-files

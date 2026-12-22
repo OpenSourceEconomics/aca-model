@@ -7,12 +7,14 @@ Already nongroup, so no SSI/Medicaid override needed for HIS transitions.
 from collections.abc import Callable
 
 from lcm import ByAge, Regime
+from lcm.regime import ConstraintEntry, FunctionEntry
 from lcm.solvers import DCEGM, NBEGM
 from lcm.typing import (
     Age,
     DiscreteAction,
     DiscreteState,
     FloatND,
+    FunctionName,
     Period,
 )
 
@@ -40,7 +42,7 @@ from aca_model.baseline.regimes._common import (
 
 
 def _make_transition_canwork(
-    own: dict[str, int],
+    own: frozendict[str, int],
     *,
     ages: tuple[int, ...],
 ) -> Callable[..., FloatND]:
@@ -77,7 +79,7 @@ def _make_transition_canwork(
 
 def _make_transition_forcedout(
     gets_medicare: bool,
-    own: dict[str, int],
+    own: frozendict[str, int],
     *,
     ages: tuple[int, ...],
 ) -> Callable[..., FloatND]:
@@ -102,10 +104,12 @@ def _make_transition_forcedout(
     return transition
 
 
-def _build_functions(spec: RegimeSpec, *, subtract_bill: bool = False) -> dict:
+def _build_functions(
+    spec: RegimeSpec, *, subtract_bill: bool = False
+) -> frozendict[FunctionName, FunctionEntry]:
     """Build functions dict for a nongroup regime."""
-    can_work = spec["canwork"] == "canwork"
-    functions = build_common_functions(spec, subtract_bill=subtract_bill)
+    can_work = spec.canwork == "canwork"
+    functions = dict(build_common_functions(spec, subtract_bill=subtract_bill))
 
     functions["ss_benefit"] = select_ss_benefit(spec)
 
@@ -127,24 +131,26 @@ def _build_functions(spec: RegimeSpec, *, subtract_bill: bool = False) -> dict:
 
     functions.update(build_pension_functions(spec))
 
-    return functions
+    return frozendict(functions)
 
 
 def _has_buy_private(spec: RegimeSpec) -> bool:
-    return spec["his"] == "nongroup" and spec["mc"] == "nomc"
+    return spec.his == "nongroup" and spec.mc == "nomc"
 
 
-def build_constraints(spec: RegimeSpec) -> dict:
+def build_constraints(
+    spec: RegimeSpec,
+) -> frozendict[FunctionName, ConstraintEntry]:
     """Build the regime's choice constraints.
 
     Where private cover is a choice, it is feasible only if its premium is
     paid in full (`private_cover_paid_in_full`).
     """
     if _has_buy_private(spec):
-        return {
-            "private_cover_paid_in_full": health_insurance.private_cover_paid_in_full
-        }
-    return {}
+        return frozendict(
+            {"private_cover_paid_in_full": health_insurance.private_cover_paid_in_full}
+        )
+    return frozendict()
 
 
 def build_law(name: str, *, ages: tuple[int, ...]) -> ByAge:
@@ -154,9 +160,9 @@ def build_law(name: str, *, ages: tuple[int, ...]) -> ByAge:
     is dead.
     """
     spec = REGIME_SPECS[name]
-    gets_mc = spec["mc"] != "nomc"
+    gets_mc = spec.mc != "nomc"
     own, _ng = make_targets(name)
-    if spec["canwork"] == "canwork":
+    if spec.canwork == "canwork":
         transition_func = _make_transition_canwork(own, ages=ages)
     else:
         transition_func = _make_transition_forcedout(gets_mc, own, ages=ages)
@@ -187,7 +193,7 @@ def build_regime(
     )
     # The EGM solvers reject constraints that read the continuous state, which
     # the private-cover constraint does through `premium_default`.
-    constraints = build_constraints(spec) if egm_solver is None else {}
+    constraints = build_constraints(spec) if egm_solver is None else frozendict()
     if nbegm_solver is not None:
         # NBEGM solves only this regime, so its solver-contract functions are
         # regime-level here rather than broadcast model-wide. The broadcast
@@ -195,7 +201,7 @@ def build_regime(
         # the savings grid's lower bound, but forward simulation re-decides
         # consumption by an argmax over the consumption grid and needs the
         # explicit feasibility mask.
-        functions = {**functions, **build_nbegm_functions()}
+        functions |= build_nbegm_functions()
     return build_alive_regime(
         egm_solver=egm_solver,
         states=states,
