@@ -9,6 +9,7 @@ from collections.abc import Callable
 
 import jax.numpy as jnp
 from lcm import ByAge, Regime
+from lcm.regime import FunctionEntry
 from lcm.solvers import DCEGM, NBEGM
 from lcm.typing import (
     Age,
@@ -16,6 +17,7 @@ from lcm.typing import (
     DiscreteAction,
     DiscreteState,
     FloatND,
+    FunctionName,
     IntND,
     Period,
 )
@@ -44,8 +46,8 @@ from aca_model.baseline.regimes._common import (
 
 
 def _make_transition_canwork(
-    own: dict[str, int],
-    ng: dict[str, int],
+    own: frozendict[str, int],
+    ng: frozendict[str, int],
     *,
     ages: tuple[int, ...],
 ) -> Callable[..., FloatND]:
@@ -90,8 +92,8 @@ def _make_transition_canwork(
 
 def _make_transition_forcedout(
     gets_medicare: bool,
-    own: dict[str, int],
-    ng: dict[str, int],
+    own: frozendict[str, int],
+    ng: frozendict[str, int],
     *,
     ages: tuple[int, ...],
 ) -> Callable[..., FloatND]:
@@ -119,10 +121,12 @@ def _make_transition_forcedout(
     return transition
 
 
-def _build_functions(spec: RegimeSpec, *, subtract_bill: bool = False) -> dict:
+def _build_functions(
+    spec: RegimeSpec, *, subtract_bill: bool = False
+) -> frozendict[FunctionName, FunctionEntry]:
     """Build functions dict for a retiree regime."""
-    can_work = spec["canwork"] == "canwork"
-    functions = build_common_functions(spec, subtract_bill=subtract_bill)
+    can_work = spec.canwork == "canwork"
+    functions = dict(build_common_functions(spec, subtract_bill=subtract_bill))
 
     functions["ss_benefit"] = select_ss_benefit(spec)
 
@@ -136,7 +140,7 @@ def _build_functions(spec: RegimeSpec, *, subtract_bill: bool = False) -> dict:
     )
     functions.update(build_pension_functions(spec))
 
-    return functions
+    return frozendict(functions)
 
 
 def build_law(name: str, *, ages: tuple[int, ...]) -> ByAge:
@@ -146,9 +150,9 @@ def build_law(name: str, *, ages: tuple[int, ...]) -> ByAge:
     is dead.
     """
     spec = REGIME_SPECS[name]
-    gets_mc = spec["mc"] != "nomc"
+    gets_mc = spec.mc != "nomc"
     own, ng = make_targets(name)
-    if spec["canwork"] == "canwork":
+    if spec.canwork == "canwork":
         transition_func = _make_transition_canwork(own, ng, ages=ages)
     else:
         transition_func = _make_transition_forcedout(gets_mc, own, ng, ages=ages)
@@ -181,7 +185,7 @@ def build_regime(
         # NBEGM's solver contract is stated per regime: it reads the budget in
         # savings form off `resources` and the post-decision node off
         # `savings`, neither of which the brute-force build needs.
-        functions = {**functions, **build_nbegm_functions()}
+        functions |= build_nbegm_functions()
     return build_alive_regime(
         egm_solver=egm_solver,
         states=states,

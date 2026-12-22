@@ -53,5 +53,7 @@ def test_model_with_restart_nodes_admits_a_start_on_old_age_medicare() -> None:
         initial_nodes=build_restart_initial_nodes(ages=range(51, 70)),
     )
     starts = pd.DataFrame({"age": [66.0], "regime_name": ["tied_oamc_choose_canwork"]})
-    admitted = select_admissible_starts(model=model, initial_conditions=starts)
+    admitted = select_admissible_starts(
+        initial_nodes=model.graph.initial_nodes, initial_conditions=starts
+    )
     assert admitted["regime_name"].tolist() == ["tied_oamc_choose_canwork"]

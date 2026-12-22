@@ -58,7 +58,7 @@ _BRUTE_REGIME = "retiree_nomc_inelig_canwork"
 _BRIDGED_GRID_CONFIG = dataclasses.replace(_EGM_GRID_CONFIG, nbegm_jump_read="bridged")
 
 
-def _build_regimes(solver: SolverName) -> dict[str, Regime]:
+def _build_regimes(solver: SolverName) -> frozendict[str, Regime]:
     return build_all_regimes(
         grid_config=_EGM_GRID_CONFIG,
         pia_aime_grid=_FIXED_PARAMS["pia_aime_grid"],

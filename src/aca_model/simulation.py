@@ -11,74 +11,72 @@ simulating, and map the positional `agent_id` back to the caller's ids just
 after.
 """
 
-from typing import Any
+from fractions import Fraction
 
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
+# An admissible `(age, regime_name)` start.
+type InitialNode = tuple[int | float | Fraction, str]
 
-def simulate_with_dense_index(
+
+def create_dense_starts(
     *,
-    model: Any,
+    initial_nodes: frozenset[InitialNode],
     initial_conditions: pd.DataFrame,
-    **simulate_kwargs: Any,
-) -> tuple[Any, NDArray[Any]]:
-    """Simulate `model` with a dense agent index, preserving the caller's ids.
+) -> tuple[pd.DataFrame, NDArray[np.generic]]:
+    """Return the admissible starts on a dense agent index, and the caller's ids.
 
     Args:
-        model: A pylcm `Model`.
+        initial_nodes: Admissible `(age, regime_name)` pairs, the model's
+            `graph.initial_nodes`.
         initial_conditions: Seed DataFrame indexed by the caller's agent ids
             (any index — typically the HRS person id).
-        **simulate_kwargs: Forwarded to `model.simulate` (e.g. `params`,
-            `solution`, `log_level`).
 
     Returns:
-        Tuple of the `SimulationResult` and the original id array aligned to
-        `agent_id` — position `i` holds the id of the agent pylcm labels
-        `agent_id == i`. Pass it to `restore_agent_ids` to recover the ids
-        on the result panel.
+        Tuple of the seed to pass to `Model.simulate` and the original id array
+        aligned to `agent_id` — position `i` holds the id of the agent pylcm
+        labels `agent_id == i`. Pass it to `restore_agent_ids` to recover the
+        ids on the result panel.
 
     """
     admissible = select_admissible_starts(
-        model=model, initial_conditions=initial_conditions
+        initial_nodes=initial_nodes, initial_conditions=initial_conditions
     )
-    original_ids = np.asarray(admissible.index)
-    dense = admissible.reset_index(drop=True)
-    result = model.simulate(initial_conditions=dense, **simulate_kwargs)
-    return result, original_ids
+    return admissible.reset_index(drop=True), np.asarray(admissible.index)
 
 
 def select_admissible_starts(
-    *, model: Any, initial_conditions: pd.DataFrame
+    *, initial_nodes: frozenset[InitialNode], initial_conditions: pd.DataFrame
 ) -> pd.DataFrame:
     """Keep the rows that start at or before the model's last admissible start age.
 
-    Rows older than every age in `model.graph.initial_nodes` are outside the sample
+    Rows older than every age in `initial_nodes` are outside the sample
     the model is meant to simulate and are dropped. Every kept row must start at
     an admissible `(age, regime_name)` pair; any other kept row raises.
 
     Args:
-        model: A pylcm `Model` (anything exposing `graph.initial_nodes`, the
-            admissible `(age, regime_name)` pairs).
+        initial_nodes: Admissible `(age, regime_name)` pairs, the model's
+            `graph.initial_nodes`.
         initial_conditions: Seed DataFrame with `age` and `regime_name` columns.
 
     Returns:
         The rows of `initial_conditions` inside the model's entry ages.
 
     Raises:
-        ValueError: If a kept row starts at a pair outside `model.graph.initial_nodes`.
+        ValueError: If a kept row starts at a pair outside `initial_nodes`.
 
     """
-    admitted = {(float(age), regime) for age, regime in model.graph.initial_nodes}
+    admitted = {(float(age), regime) for age, regime in initial_nodes}
     last_entry_age = max(age for age, _ in admitted)
     kept = initial_conditions.loc[initial_conditions["age"] <= last_entry_age]
-    pairs = set(zip(kept["age"].astype(float), kept["regime_name"], strict=True))
+    pairs = frozenset(zip(kept["age"].astype(float), kept["regime_name"], strict=True))
     _fail_if_starts_not_admitted(refused=pairs - admitted)
     return kept
 
 
-def _fail_if_starts_not_admitted(*, refused: set[tuple[float, str]]) -> None:
+def _fail_if_starts_not_admitted(*, refused: frozenset[tuple[float, str]]) -> None:
     if refused:
         msg = f"Initial conditions start at inadmissible pairs: {sorted(refused)}"
         raise ValueError(msg)
@@ -86,7 +84,7 @@ def _fail_if_starts_not_admitted(*, refused: set[tuple[float, str]]) -> None:
 
 def restore_agent_ids(
     panel: pd.DataFrame,
-    original_ids: NDArray[Any],
+    original_ids: NDArray[np.generic],
     *,
     id_col: str = "id",
 ) -> pd.DataFrame:
@@ -96,7 +94,7 @@ def restore_agent_ids(
         panel: Simulation result DataFrame carrying a positional `agent_id`
             column (`0..n-1`).
         original_ids: Original ids aligned to `agent_id`, as returned by
-            `simulate_with_dense_index`.
+            `create_dense_starts`.
         id_col: Name of the column to add with the restored ids.
 
     Returns:

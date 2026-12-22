@@ -324,12 +324,8 @@ def _dead_regime_utility() -> Callable[..., Any]:
     Model-level functions come first; the dead regime's own entries override
     them, and `None` entries mask a model-level function out of the regime.
     """
-    functions = dict(build_model_functions())
-    for name, func in build_dead_regime().functions.items():
-        if func is None:
-            functions.pop(name, None)
-        else:
-            functions[name] = func
+    merged = {**build_model_functions(), **build_dead_regime().functions}
+    functions = {name: func for name, func in merged.items() if callable(func)}
     return concatenate_functions(functions, targets="utility")
 
 

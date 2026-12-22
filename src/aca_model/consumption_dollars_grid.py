@@ -19,20 +19,19 @@ both single and married households:
 - `pts[2:] = geomspace(pts[1], max_consumption_dollars, n_points - 1)`
 """
 
-from collections.abc import Mapping
-from typing import Any
-
 import jax.numpy as jnp
 from jax import Array
 from lcm import IrregSpacedGrid, Model
 
+from aca_model.typing import ParamsTree
+
 
 def inject_consumption_dollars_points(
     *,
-    params: Mapping[str, Any],
+    params: ParamsTree,
     model: Model,
     max_consumption_dollars: float,
-) -> dict[str, Any]:
+) -> ParamsTree:
     """Inject consumption_dollars gridpoints into per-regime params.
 
     Walks every regime, reads its `consumption_dollars` action grid,
@@ -45,7 +44,7 @@ def inject_consumption_dollars_points(
     Args:
         params: Existing params mapping with `consumption_equiv_floor`
             (per-equivalent floor, varies per iteration). Returned as a
-            new dict; the input is not mutated.
+            new mapping.
         model: Model whose regimes carry the runtime-points grid and
             whose `fixed_params` supplies `exponent` (married
             equivalence-scale exponent).
@@ -55,7 +54,7 @@ def inject_consumption_dollars_points(
             function consumes it.
 
     Returns:
-        New params dict with consumption_dollars points injected.
+        New params with consumption_dollars points injected.
 
     Raises:
         ValueError: If a regime is missing the `consumption_dollars`
@@ -66,7 +65,7 @@ def inject_consumption_dollars_points(
     consumption_equiv_floor = jnp.asarray(params["consumption_equiv_floor"])
     exponent = jnp.asarray(model.fixed_params["exponent"])
     max_consumption_dollars_arr = jnp.asarray(max_consumption_dollars)
-    out: dict[str, Any] = dict(params)
+    out = dict(params)
     for regime_name, regime in model.user_regimes.items():
         if model.graph.laws[regime_name].terminal:
             continue
@@ -99,14 +98,14 @@ def inject_consumption_dollars_points(
         regime_entry = dict(out.get(regime_name, {}))
         regime_entry["consumption_dollars"] = {"points": points}
         out[regime_name] = regime_entry
-    return out
+    return frozendict(out)
 
 
 def inject_consumption_floor_schedule(
     *,
-    params: Mapping[str, Any],
+    params: ParamsTree,
     model: Model,
-) -> dict[str, Any]:
+) -> ParamsTree:
     """Inject the spousal-indexed floor table into per-regime params.
 
     Every regime carrying the savings-form `resources` budget reads the
@@ -117,19 +116,19 @@ def inject_consumption_floor_schedule(
 
     Args:
         params: Existing params mapping with `consumption_equiv_floor`.
-            Returned as a new dict; the input is not mutated.
+            Returned as a new mapping.
         model: Model whose `fixed_params` supplies `exponent` and whose
             regimes determine where the table is required.
 
     Returns:
-        New params dict with the floor schedule injected.
+        New params with the floor schedule injected.
 
     """
     schedule = compute_consumption_floor_schedule(
         consumption_equiv_floor=jnp.asarray(params["consumption_equiv_floor"]),
         exponent=jnp.asarray(model.fixed_params["exponent"]),
     )
-    out: dict[str, Any] = dict(params)
+    out = dict(params)
     for regime_name, regime in model.user_regimes.items():
         if (
             model.graph.laws[regime_name].terminal
@@ -141,7 +140,7 @@ def inject_consumption_floor_schedule(
         resources_entry["consumption_floor_schedule"] = schedule
         regime_entry["resources"] = resources_entry
         out[regime_name] = regime_entry
-    return out
+    return frozendict(out)
 
 
 def compute_consumption_floor_schedule(

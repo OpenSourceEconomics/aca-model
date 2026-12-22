@@ -7,7 +7,7 @@ instead of the original Numba for-loops.
 """
 
 from collections.abc import Mapping
-from typing import Any, cast
+from typing import cast
 
 import jax.numpy as jnp
 import lcm
@@ -53,7 +53,7 @@ def taxable_ss_benefit(
     Two-tier system: fraction of benefits subject to income tax depends
     on provisional income relative to bracket thresholds.
     """
-    sched = cast("Mapping[str, Any]", ss_tax_schedule.data)
+    sched = cast("Mapping[str, FloatND]", ss_tax_schedule.data)
     prov_income = (
         capital_income
         + labor_income
@@ -119,7 +119,7 @@ def after_tax_income(
     Applies federal income tax brackets, then adds back non-taxable SS portion,
     then subtracts payroll tax on labor income.
     """
-    sched = cast("Mapping[str, Any]", income_tax_schedule.data)
+    sched = cast("Mapping[str, FloatND]", income_tax_schedule.data)
 
     # Find income tax bracket
     bracket_id = _find_bracket(gross_income, sched["brackets_upper"][spousal_income])
@@ -137,7 +137,7 @@ def after_tax_income(
     ati = ati + ss_benefit - taxable_ss_benefit
 
     # Subtract payroll tax
-    psched = cast("Mapping[str, Any]", payroll_tax_schedule.data)
+    psched = cast("Mapping[str, FloatND]", payroll_tax_schedule.data)
     payroll = _payroll_tax(
         labor_income,
         psched["brackets_lower"],
@@ -154,7 +154,7 @@ def marginal_rate(
     income_tax_schedule: MappingLeaf,
 ) -> FloatND:
     """Compute the marginal income tax rate for pension adjustments."""
-    sched = cast("Mapping[str, Any]", income_tax_schedule.data)
+    sched = cast("Mapping[str, FloatND]", income_tax_schedule.data)
     bracket_id = _find_bracket(gross_income, sched["brackets_upper"][spousal_income])
     return sched["marginal_rates"][spousal_income, bracket_id]
 

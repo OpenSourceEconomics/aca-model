@@ -2,11 +2,11 @@
 
 import functools
 import inspect
-from collections.abc import Mapping
-from typing import Any
 
 from jax.typing import ArrayLike
 from lcm import DiscreteGrid, Regime
+from lcm.regime import FunctionEntry
+from lcm.typing import FunctionName, RegimeName
 
 from aca_model.aca.health_insurance import PolicyVariant
 from aca_model.aca.regimes._overrides import apply_aca_overrides
@@ -15,6 +15,7 @@ from aca_model.baseline.regimes import SolverName
 from aca_model.baseline.regimes import build_all_regimes as baseline_build_all_regimes
 from aca_model.baseline.regimes._common import REGIME_SPECS
 from aca_model.config import GridConfig
+from aca_model.typing import WageParams
 
 
 def build_all_regimes(
@@ -22,11 +23,11 @@ def build_all_regimes(
     policy: PolicyVariant,
     grid_config: GridConfig,
     pia_aime_grid: ArrayLike,
-    wage_params: Mapping[str, Any],
+    wage_params: WageParams,
     pref_type_grid: DiscreteGrid,
     solver: SolverName = "brute_force",
     consumption_dollars_points: tuple[float, ...] | None = None,
-) -> dict[str, Regime]:
+) -> frozendict[RegimeName, Regime]:
     """Build all 19 regimes with ACA policy overrides."""
     regimes = baseline_build_all_regimes(
         grid_config=grid_config,
@@ -42,15 +43,16 @@ def build_all_regimes(
             result[name] = regime
             continue
         spec = REGIME_SPECS[name]
-        functions = dict(regime.functions)
-        apply_aca_overrides(functions, spec, policy)
+        functions = apply_aca_overrides(frozendict(regime.functions), spec, policy)
         if "buy_private" not in regime.actions:
-            _bind_fixed_buy_private(functions)
+            functions = _bind_fixed_buy_private(functions)
         result[name] = regime.replace(functions=functions)
-    return result
+    return frozendict(result)
 
 
-def _bind_fixed_buy_private(functions: dict) -> None:
+def _bind_fixed_buy_private(
+    functions: frozendict[FunctionName, FunctionEntry],
+) -> frozendict[FunctionName, FunctionEntry]:
     """Bind `buy_private` to its fixed level in every function reading it.
 
     A regime that fixes `buy_private` (the NBEGM slice) carries no
@@ -59,8 +61,11 @@ def _bind_fixed_buy_private(functions: dict) -> None:
     swap site keeps the fixed-level semantics of the baseline builder for
     every consumer, present and future.
     """
-    for function_name, func in functions.items():
-        if callable(func) and "buy_private" in inspect.signature(func).parameters:
-            functions[function_name] = functools.partial(
-                func, buy_private=BuyPrivate.yes
-            )
+    return frozendict(
+        {
+            name: functools.partial(func, buy_private=BuyPrivate.yes)
+            if callable(func) and "buy_private" in inspect.signature(func).parameters
+            else func
+            for name, func in functions.items()
+        }
+    )

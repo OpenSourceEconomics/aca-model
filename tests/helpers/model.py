@@ -15,11 +15,12 @@ from aca_model.baseline.model import build_model_spec, create_model
 from aca_model.baseline.regimes import REGIME_SPECS
 from aca_model.benchmark import get_benchmark_params
 from aca_model.config import BENCHMARK_GRID_CONFIG, GridConfig
+from aca_model.typing import ParamsTree
 
 _NONGROUP_BEFORE_MEDICARE = frozenset(
     name
     for name, spec in REGIME_SPECS.items()
-    if spec["his"] == "nongroup" and spec["mc"] == "nomc"
+    if spec.his == "nongroup" and spec.mc == "nomc"
 )
 
 _PLAIN_LAW_GRID_CONFIG = replace(BENCHMARK_GRID_CONFIG, subtract_hcc_bill=False)
@@ -39,7 +40,7 @@ def make_baseline_model(*, grid_config: GridConfig = _PLAIN_LAW_GRID_CONFIG) -> 
     )
 
 
-def aca_fixed_params(*, fixed_params: dict, policy: PolicyVariant) -> dict:
+def aca_fixed_params(*, fixed_params: ParamsTree, policy: PolicyVariant) -> ParamsTree:
     """Return baseline `fixed_params` fit for the ACA `policy` model.
 
     Under a variant with the reformed non-group market, the non-group regimes
@@ -49,14 +50,16 @@ def aca_fixed_params(*, fixed_params: dict, policy: PolicyVariant) -> dict:
     """
     if policy == PolicyVariant.ACA_ONLY_MEDICAID_EXPANSION:
         return fixed_params
-    return {
-        name: (
-            {k: v for k, v in value.items() if not k.startswith("premium_")}
-            if name in _NONGROUP_BEFORE_MEDICARE
-            else value
-        )
-        for name, value in fixed_params.items()
-    }
+    return frozendict(
+        {
+            name: (
+                {k: v for k, v in value.items() if not k.startswith("premium_")}
+                if name in _NONGROUP_BEFORE_MEDICARE
+                else value
+            )
+            for name, value in fixed_params.items()
+        }
+    )
 
 
 def make_aca_model(

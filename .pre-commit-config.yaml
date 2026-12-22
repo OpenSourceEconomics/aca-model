@@ -98,5 +98,26 @@ repos:
         entry: (?i:\b(?:round|wave)-[0-9]+\b)|(?i:\b(?:audit|review|finding|witness|defect|bug|fix|guard)\s+)(?:finding\s+)?[EF][0-9]{1,2}\b|\b[EF][0-9]{1,2}(?i:\s+(?:fix|guard|bug|defect|witness|signature|regression|finding|audit)\b)|(?:^|\s)\((?:the\s+)?(?!(?:F8|F16|F32|F64)\b)[EF][0-9]{1,2}['’]?(?:\s*[,/]\s*[EF][0-9]{1,2}['’]?)*(?:[,)\s])|(?i:\b(?:pre|post)-fix\b)
         types:
           - python
+      # `object` and `Any` in annotations, old-style type aliases and jaxtyping
+      # shapes that ruff breaks (`PAN` codes).
+      - id: precise-annotations
+        name: annotations name precise types
+        entry: python .ai-instructions/hooks/precise_annotations.py
+        language: python
+        language_version: python3.15
+        files: ^src/.*\.py$
+      # Mutable values that others rely on, and changes to existing objects (`IMM`
+      # codes).
+      - id: immutability
+        name: values are immutable and stay unchanged
+        entry: python .ai-instructions/hooks/immutability.py
+        language: python
+        language_version: python3.15
+        files: ^src/.*\.py$
 ci:
   autoupdate_schedule: monthly
+  # pre-commit.ci clones without submodules; the GitHub Actions job `run-hooks`
+  # runs these two.
+  skip:
+    - precise-annotations
+    - immutability

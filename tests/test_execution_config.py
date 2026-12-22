@@ -14,6 +14,7 @@ from aca_model.baseline import model as baseline_model_module
 from aca_model.baseline.model import build_model_spec, create_model
 from aca_model.benchmark import create_benchmark_model, get_benchmark_params
 from aca_model.config import BENCHMARK_GRID_CONFIG
+from aca_model.typing import ModelSpec
 
 _DOMAIN_KEYS = frozenset(
     {
@@ -32,7 +33,7 @@ _DOMAIN_KEYS = frozenset(
 )
 
 
-def _spec(*, policy: PolicyVariant | None = None) -> dict:
+def _spec(*, policy: PolicyVariant | None = None) -> ModelSpec:
     fixed_params, wage_params, _ = get_benchmark_params(model=None)
     return build_model_spec(
         policy=policy,

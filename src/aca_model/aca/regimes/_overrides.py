@@ -1,10 +1,12 @@
 """ACA function overrides applied on top of baseline regimes.
 
 Replaces baseline functions with ACA-aware versions based on the active
-PolicyVariant. Unlike the previous stub-based approach, baseline regimes
-have no ACA placeholders — the override adds new DAG nodes and swaps
-consuming functions that need them.
+PolicyVariant. Baseline regimes have no ACA placeholders: the override adds
+new DAG nodes and swaps the consuming functions that need them.
 """
+
+from lcm.regime import FunctionEntry
+from lcm.typing import FunctionName
 
 from aca_model.aca import health_insurance as aca_hi
 from aca_model.aca.health_insurance import PolicyVariant
@@ -14,11 +16,11 @@ from aca_model.environment import taxes
 
 
 def apply_aca_overrides(
-    functions: dict,
+    functions: frozendict[FunctionName, FunctionEntry],
     spec: RegimeSpec,
     policy: PolicyVariant,
-) -> None:
-    """Override baseline functions with ACA versions in-place.
+) -> frozendict[FunctionName, FunctionEntry]:
+    """Return a baseline regime's functions with the ACA versions swapped in.
 
     Every variant charges the ACA surtaxes in every regime: the 3.8% surtax
     on unearned income above 200,000, plus, under the full ACA only, the
@@ -48,32 +50,35 @@ def apply_aca_overrides(
         PolicyVariant.ACA_NO_MEDICAID_EXPANSION,
     )
 
-    functions["after_tax_income_before_aca_surtaxes"] = taxes.after_tax_income
-    functions["after_tax_income"] = (
+    overridden = dict(functions)
+    overridden["after_tax_income_before_aca_surtaxes"] = taxes.after_tax_income
+    overridden["after_tax_income"] = (
         taxes.after_tax_income_with_aca_surtaxes
         if policy == PolicyVariant.ACA
         else taxes.after_tax_income_with_aca_investment_surtax
     )
 
     if has_medicaid_expansion:
-        functions["aca_magi"] = baseline_hi.aca_magi
-        functions["is_medicaid_eligible"] = aca_hi.is_medicaid_eligible
+        overridden["aca_magi"] = baseline_hi.aca_magi
+        overridden["is_medicaid_eligible"] = aca_hi.is_medicaid_eligible
 
-    if has_subsidies and spec["his"] == "nongroup" and spec["mc"] == "nomc":
+    if has_subsidies and spec.his == "nongroup" and spec.mc == "nomc":
         if has_mandate:
-            functions["mandate_penalty"] = aca_hi.mandate_penalty
+            overridden["mandate_penalty"] = aca_hi.mandate_penalty
         # No mandate: mandate_penalty is a fixed param (0.0) in the params
         # dict, not a DAG function — no entry needed here.
-        functions["plan_premium"] = aca_hi.community_rated_premium
+        overridden["plan_premium"] = aca_hi.community_rated_premium
         # The community-rated premium replaces the risk-rated one, so the
         # risk-rated inputs have no consumer left.
-        functions.pop("private_premium_intercept", None)
-        functions.pop("predicted_hcc_insurer", None)
-        functions["hic_premium_subsidy"] = aca_hi.premium_subsidy
+        overridden.pop("private_premium_intercept", None)
+        overridden.pop("predicted_hcc_insurer", None)
+        overridden["hic_premium_subsidy"] = aca_hi.premium_subsidy
         # Split at the bracket, which takes finitely many values, so the
         # out-of-pocket bill can be averaged per bracket.
-        functions["cost_sharing_bracket"] = aca_hi.cost_sharing_bracket
-        functions["cost_sharing_scale"] = aca_hi.cost_sharing_scale_of_bracket
-        functions["premium_default"] = aca_hi.premium_default
-        functions["cash_on_hand"] = aca_hi.cash_on_hand
-        functions["primary_oop"] = aca_hi.primary_oop
+        overridden["cost_sharing_bracket"] = aca_hi.cost_sharing_bracket
+        overridden["cost_sharing_scale"] = aca_hi.cost_sharing_scale_of_bracket
+        overridden["premium_default"] = aca_hi.premium_default
+        overridden["cash_on_hand"] = aca_hi.cash_on_hand
+        overridden["primary_oop"] = aca_hi.primary_oop
+
+    return frozendict(overridden)

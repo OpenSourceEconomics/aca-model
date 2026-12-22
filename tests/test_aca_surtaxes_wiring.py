@@ -33,16 +33,16 @@ def _after_tax_income(
     labor_income: float,
     unearned_income: float,
 ) -> float:
-    functions = {
-        **build_model_functions(),
-        **_regime_functions(regime_name),
-    }
-    apply_aca_overrides(functions, REGIME_SPECS[regime_name], policy)
+    overridden = apply_aca_overrides(
+        build_model_functions() | _regime_functions(regime_name),
+        REGIME_SPECS[regime_name],
+        policy,
+    )
     functions = {
         name: (lambda: jnp.asarray(INCOME_BEFORE_SURTAXES))
         if func is taxes.after_tax_income
         else func
-        for name, func in functions.items()
+        for name, func in overridden.items()
         if callable(func)
     }
     functions["labor_income"] = lambda: jnp.asarray(labor_income)
@@ -54,13 +54,13 @@ def _after_tax_income(
     return float(combined()[0])
 
 
-def _regime_functions(regime_name: str) -> dict:
+def _regime_functions(regime_name: str) -> frozendict:
     """Regime-level functions of the baseline regime, as its builder sets them."""
     build = {
         "retiree": retiree_functions,
         "tied": tied_functions,
         "nongroup": nongroup_functions,
-    }[REGIME_SPECS[regime_name]["his"]]
+    }[REGIME_SPECS[regime_name].his]
     return build(REGIME_SPECS[regime_name])
 
 

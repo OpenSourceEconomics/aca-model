@@ -171,13 +171,15 @@ def test_select_horizon_params_keeps_what_the_horizon_reaches(
     final_age: int, expected: set[str]
 ) -> None:
     """Unreachable regimes' entries, and claiming params before 62, are left out."""
-    params = {
-        "retiree_nomc_inelig_canwork": 1,
-        "retiree_nomc_choose_canwork": 2,
-        "retiree_oamc_forced_forcedout": 3,
-        "medicare_age": 4,
-        "normal_retirement_age": 5,
-    }
+    params = frozendict(
+        {
+            "retiree_nomc_inelig_canwork": 1,
+            "retiree_nomc_choose_canwork": 2,
+            "retiree_oamc_forced_forcedout": 3,
+            "medicare_age": 4,
+            "normal_retirement_age": 5,
+        }
+    )
     selected = select_horizon_params(
         params=params, ages=model_ages(final_age=final_age)
     )

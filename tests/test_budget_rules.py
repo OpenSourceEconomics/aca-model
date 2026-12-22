@@ -341,6 +341,7 @@ def test_married_household_cannot_consume_below_its_own_floor(
             )
         )
         for constraint in constraints.values()
+        if callable(constraint)
     )
     assert feasible is expected
 
