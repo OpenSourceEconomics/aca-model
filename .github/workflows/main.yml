@@ -29,9 +29,14 @@ jobs:
         # own, which takes longer than any other module; it runs in parallel.
         shard:
           - name: main
-            args: -n 4 --dist loadscope --ignore=tests/test_medical_cost_timing.py tests
+            args: >-
+              -n 4 --dist loadscope
+              --ignore=tests/test_medical_cost_timing.py
+              --ignore=tests/test_factored_grid_search.py tests
           - name: timing
             args: tests/test_medical_cost_timing.py
+          - name: factored grid search
+            args: tests/test_factored_grid_search.py
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

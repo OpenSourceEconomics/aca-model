@@ -293,24 +293,3 @@ def test_benchmark_spec_refuses_factored_grid_search_with_lottery_contraction() 
             lottery_contraction=True,
             factored_grid_search=True,
         )
-
-
-def test_factored_grid_search_reproduces_grid_search_values() -> None:
-    """Three-period benchmark values agree between the two grid searches."""
-    values = {}
-    for factored in (False, True):
-        model = create_benchmark_model(
-            pref_type_grid=DiscreteGrid(category_class=BenchmarkPrefType),
-            final_age=53,
-            factored_grid_search=factored,
-        )
-        _, _, params = get_benchmark_params(model=model, final_age=53)
-        solution = model.solve(params=params, log_level="off")
-        values[factored] = {
-            (period, name): np.asarray(array)
-            for period, regimes in solution.values.items()
-            for name, array in regimes.items()
-        }
-    assert values[True].keys() == values[False].keys()
-    for key, expected in values[False].items():
-        np.testing.assert_allclose(values[True][key], expected, rtol=1e-9, err_msg=key)
